@@ -1,0 +1,6 @@
+server:
+  port: 8086
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/reclamation_db?createDatabaseIfNotExist=true

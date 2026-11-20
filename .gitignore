@@ -1,0 +1,15 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Build
+target/
+build/
+node_modules/
+dist/
+
+# Local / secrets
+.env
+*.log
+.DS_Store
