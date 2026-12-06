@@ -25,10 +25,11 @@ Margarita Agency gathers flight, hotel and tour offers in one platform. Clients 
 - **Client:** Angular, calls only the API Gateway.
 - **API Gateway** (8080): dynamic routing through Eureka, JWT security.
 - **Eureka Server** (8761): service discovery.
-- **Config Server** (8888): centralized configuration (`config-server/src/main/resources/config-repo`).
+- **Config Server** (8888): centralized configuration (`Backend/config-server/src/main/resources/config-repo`).
 - **Microservices** (Spring Boot 4.1.3, Java 17): one project and one MySQL database per service. Services reference each other by ID only.
+- **Keycloak** (8180): authentication, realm `margarita`, roles CLIENT / AGENT / ADMIN. The gateway validates the JWT tokens.
 - **Communication:** REST (OpenFeign) for synchronous calls, RabbitMQ for events.
-- **Docker:** `docker-compose.yml` runs one MySQL server per microservice (ports 3307 to 3313), RabbitMQ and phpMyAdmin.
+- **Docker:** `docker-compose.yml` runs one MySQL server per microservice (ports 3307 to 3313), RabbitMQ, phpMyAdmin and Keycloak.
 
 | Service | Port | Database |
 |---|---|---|
@@ -52,16 +53,73 @@ Documentation/
   Presentation/   slides
   Diagrams/       class and architecture diagrams
 docker-compose.yml
+keycloak/         realm import file (roles and test users)
 ```
 
 ## Run
 
-1. Start MySQL and RabbitMQ: `docker compose up -d`
-2. Start, in this order: `Eureka_Server`, `config-server` (the services and the gateway read their settings from it and will not start without it), then the 7 services, then `api-gateway`.
-3. Open http://localhost:8761 to see the registered services.
-4. Open http://localhost:8090 (phpMyAdmin, login is automatic) and pick a server in the list to browse its database.
+### Prerequisites
 
-`mvnw` is not committed. Run the projects from IntelliJ, or install Maven and use `mvn spring-boot:run`.
+- Docker Desktop (running), JDK 17, IntelliJ IDEA (or Maven).
+- Stop WAMP/XAMPP MySQL if it blocks a port (the project does not use port 3306).
+
+### Step 1: start the infrastructure
+
+From the repo root:
+
+```
+docker compose up -d
+docker compose ps
+```
+
+All containers must be `running` (7 MySQL, RabbitMQ, phpMyAdmin, Keycloak).
+
+### Step 2: start the Spring Boot apps, in this order
+
+1. `Eureka_Server` (wait until http://localhost:8761 opens)
+2. `config-server` (the other apps read their settings from it and will not start without it)
+3. The 7 services: User, Cataloge, Booking, Payment, Reviews, Reclamation, Loyalty-Promotions
+4. `api-gateway` (last)
+
+In IntelliJ: open the main class of each project and click Run. Or from a terminal: `cd Backend/<project>` then `mvn spring-boot:run`.
+
+`mvnw` is not committed, so install Maven or use IntelliJ.
+
+### Step 3: check that everything works
+
+| What | URL | Login |
+|---|---|---|
+| Eureka (registered services) | http://localhost:8761 | none |
+| phpMyAdmin (7 databases) | http://localhost:8090 | automatic |
+| RabbitMQ | http://localhost:15672 | guest / guest |
+| Keycloak admin | http://localhost:8180 | admin / admin |
+| API Gateway | http://localhost:8080 | JWT token |
+
+Eureka must show 9 apps `UP`.
+
+### Get a test token (Keycloak)
+
+```
+POST http://localhost:8180/realms/margarita/protocol/openid-connect/token
+Body (x-www-form-urlencoded):
+  grant_type=password
+  client_id=margarita-app
+  username=client1      (or agent1 / admin1, the password is the same as the username)
+  password=client1
+```
+
+Send the `access_token` in the header `Authorization: Bearer <token>` on every call to the gateway.
+
+### Stop and restart
+
+- Stop the apps from IntelliJ, then `docker compose stop`. Data is kept.
+- `docker compose down -v` deletes the databases (full reset).
+
+### Common problems
+
+- **Port already in use:** another program uses the port. Check with `netstat -ano | findstr :<port>`.
+- **Container name already in use:** `docker rm -f <name>` then `docker compose up -d`.
+- **A service does not start:** check that `config-server` is running and that Docker is up.
 
 ## Git workflow
 
