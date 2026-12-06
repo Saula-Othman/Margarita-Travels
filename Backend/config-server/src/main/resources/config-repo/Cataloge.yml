@@ -3,4 +3,4 @@ server:
 
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/cataloge_db?createDatabaseIfNotExist=true
+    url: jdbc:mysql://localhost:3308/cataloge_db?createDatabaseIfNotExist=true

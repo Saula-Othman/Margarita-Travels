@@ -3,4 +3,4 @@ server:
 
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/booking_db?createDatabaseIfNotExist=true
+    url: jdbc:mysql://localhost:3309/booking_db?createDatabaseIfNotExist=true

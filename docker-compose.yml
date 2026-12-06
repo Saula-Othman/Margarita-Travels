@@ -1,18 +1,96 @@
 services:
-  mysql:
+  # One MySQL server per microservice (physical separation).
+  # Inside Docker every server listens on 3306; from your PC use the host port.
+  mysql-user:
     image: mysql:8
-    container_name: margarita-mysql
+    container_name: margarita-mysql-user
     restart: unless-stopped
+    command: --performance-schema=OFF --innodb-buffer-pool-size=64M
     environment:
       MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: user_db
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
-      interval: 10s
-      retries: 5
+      - mysql_user_data:/var/lib/mysql
+
+  mysql-cataloge:
+    image: mysql:8
+    container_name: margarita-mysql-cataloge
+    restart: unless-stopped
+    command: --performance-schema=OFF --innodb-buffer-pool-size=64M
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: cataloge_db
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_cataloge_data:/var/lib/mysql
+
+  mysql-booking:
+    image: mysql:8
+    container_name: margarita-mysql-booking
+    restart: unless-stopped
+    command: --performance-schema=OFF --innodb-buffer-pool-size=64M
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: booking_db
+    ports:
+      - "3309:3306"
+    volumes:
+      - mysql_booking_data:/var/lib/mysql
+
+  mysql-payment:
+    image: mysql:8
+    container_name: margarita-mysql-payment
+    restart: unless-stopped
+    command: --performance-schema=OFF --innodb-buffer-pool-size=64M
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: payment_db
+    ports:
+      - "3310:3306"
+    volumes:
+      - mysql_payment_data:/var/lib/mysql
+
+  mysql-reviews:
+    image: mysql:8
+    container_name: margarita-mysql-reviews
+    restart: unless-stopped
+    command: --performance-schema=OFF --innodb-buffer-pool-size=64M
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: reviews_db
+    ports:
+      - "3311:3306"
+    volumes:
+      - mysql_reviews_data:/var/lib/mysql
+
+  mysql-reclamation:
+    image: mysql:8
+    container_name: margarita-mysql-reclamation
+    restart: unless-stopped
+    command: --performance-schema=OFF --innodb-buffer-pool-size=64M
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: reclamation_db
+    ports:
+      - "3312:3306"
+    volumes:
+      - mysql_reclamation_data:/var/lib/mysql
+
+  mysql-loyalty:
+    image: mysql:8
+    container_name: margarita-mysql-loyalty
+    restart: unless-stopped
+    command: --performance-schema=OFF --innodb-buffer-pool-size=64M
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: loyalty_db
+    ports:
+      - "3313:3306"
+    volumes:
+      - mysql_loyalty_data:/var/lib/mysql
 
   rabbitmq:
     image: rabbitmq:3-management
@@ -27,13 +105,38 @@ services:
     container_name: margarita-phpmyadmin
     restart: unless-stopped
     environment:
-      PMA_HOST: mysql
+      PMA_HOSTS: mysql-user,mysql-cataloge,mysql-booking,mysql-payment,mysql-reviews,mysql-reclamation,mysql-loyalty
+      PMA_VERBOSES: user_db,cataloge_db,booking_db,payment_db,reviews_db,reclamation_db,loyalty_db
       PMA_USER: root
       PMA_PASSWORD: root
     ports:
       - "8090:80"
     depends_on:
-      - mysql
+      - mysql-user
+      - mysql-cataloge
+      - mysql-booking
+      - mysql-payment
+      - mysql-reviews
+      - mysql-reclamation
+      - mysql-loyalty
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: margarita-keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8080"   # admin console: http://localhost:8180 (admin / admin)
+    volumes:
+      - ./keycloak/margarita-realm.json:/opt/keycloak/data/import/margarita-realm.json:ro
 
 volumes:
-  mysql_data:
+  mysql_user_data:
+  mysql_cataloge_data:
+  mysql_booking_data:
+  mysql_payment_data:
+  mysql_reviews_data:
+  mysql_reclamation_data:
+  mysql_loyalty_data:

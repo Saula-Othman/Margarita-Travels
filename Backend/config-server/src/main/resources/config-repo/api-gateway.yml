@@ -10,12 +10,11 @@ spring:
             locator:
               enabled: true
               lower-case-service-id: true
-  # Enable when Keycloak is set up:
-  # security:
-  #   oauth2:
-  #     resourceserver:
-  #       jwt:
-  #         issuer-uri: http://localhost:8180/realms/margarita
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/margarita
 
 management:
   endpoints:

@@ -28,18 +28,18 @@ Margarita Agency gathers flight, hotel and tour offers in one platform. Clients 
 - **Config Server** (8888): centralized configuration (`config-server/src/main/resources/config-repo`).
 - **Microservices** (Spring Boot 4.1.3, Java 17): one project and one MySQL database per service. Services reference each other by ID only.
 - **Communication:** REST (OpenFeign) for synchronous calls, RabbitMQ for events.
-- **Docker:** MySQL and RabbitMQ through `docker-compose.yml`.
+- **Docker:** `docker-compose.yml` runs one MySQL server per microservice (ports 3307 to 3313), RabbitMQ and phpMyAdmin.
 
 | Service | Port | Database |
 |---|---|---|
 | api-gateway | 8080 | none |
-| User | 8081 | user_db |
-| Cataloge | 8082 | cataloge_db |
-| Booking | 8083 | booking_db |
-| Payment | 8084 | payment_db |
-| Reviews | 8085 | reviews_db |
-| Reclamation | 8086 | reclamation_db |
-| Loyalty-Promotions | 8087 | loyalty_db |
+| User | 8081 | user_db (MySQL port 3307) |
+| Cataloge | 8082 | cataloge_db (MySQL port 3308) |
+| Booking | 8083 | booking_db (MySQL port 3309) |
+| Payment | 8084 | payment_db (MySQL port 3310) |
+| Reviews | 8085 | reviews_db (MySQL port 3311) |
+| Reclamation | 8086 | reclamation_db (MySQL port 3312) |
+| Loyalty-Promotions | 8087 | loyalty_db (MySQL port 3313) |
 | eureka-server | 8761 | none |
 | config-server | 8888 | none |
 
@@ -59,7 +59,7 @@ docker-compose.yml
 1. Start MySQL and RabbitMQ: `docker compose up -d`
 2. Start, in this order: `Eureka_Server`, `config-server` (the services and the gateway read their settings from it and will not start without it), then the 7 services, then `api-gateway`.
 3. Open http://localhost:8761 to see the registered services.
-4. Open http://localhost:8090 (phpMyAdmin, login is automatic) to browse the databases.
+4. Open http://localhost:8090 (phpMyAdmin, login is automatic) and pick a server in the list to browse its database.
 
 `mvnw` is not committed. Run the projects from IntelliJ, or install Maven and use `mvn spring-boot:run`.
 
