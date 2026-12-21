@@ -12,6 +12,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tn.esprit.mrgarita.loyaltypromotions.dto.PromoCodeResponse;
@@ -69,9 +70,9 @@ class PromoControllerTest {
 
     @Test
     void unknownLoyaltyAccountReturns404() throws Exception {
-        when(loyaltyService.getAccount(7L)).thenThrow(new NotFoundException("Loyalty account for user 7 not found"));
+        when(loyaltyService.getAccount("7")).thenThrow(new NotFoundException("Loyalty account for user 7 not found"));
 
-        mvc.perform(get("/loyalty/7"))
+        mvc.perform(get("/loyalty/7").principal(new TestingAuthenticationToken("7", "x", "ROLE_CLIENT")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Loyalty account for user 7 not found"));
     }
