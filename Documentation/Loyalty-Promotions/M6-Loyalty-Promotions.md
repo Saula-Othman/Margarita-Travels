@@ -22,7 +22,7 @@ Il ne gère ni les utilisateurs, ni les réservations, ni les paiements. Il les 
 ```mermaid
 classDiagram
     class LoyaltyAccount {
-        +Long userId  «PK»
+        +String userId  «PK = sub Keycloak»
         +long points
         +Instant updatedAt
         +Long version  «verrou optimiste»
@@ -43,7 +43,7 @@ classDiagram
     class LoyaltyController
     class PromoController
     class LoyaltyService {
-        +getAccount(userId) LoyaltyAccountResponse
+        +getAccount(String userId) LoyaltyAccountResponse
         +pointsFor(amount) long
         +handlePaymentDone(event) long
     }
@@ -86,7 +86,8 @@ Format d'erreur commun : `{timestamp, status, error, message, path}`.
 
 | Méthode | URI | Rôle | Corps | Réponses |
 |---|---|---|---|---|
-| GET | `/loyalty/{userId}` | Solde de points | – | **200** `{userId, points, updatedAt}` · **404** aucun compte pour cet utilisateur |
+| GET | `/loyalty/me` | Solde de l'utilisateur connecté | – | **200** `{userId, points, updatedAt}` · **404** aucun compte · **401** pas de token |
+| GET | `/loyalty/{userId}` | Solde d'un utilisateur (propriétaire ou ADMIN) | – | **200** `{userId, points, updatedAt}` · **403** ni propriétaire ni ADMIN · **404** aucun compte · **401** pas de token |
 | POST | `/promos` | Créer un code promo (ADMIN) | `{code, discountPct, expiresAt}` | **201** code créé · **400** corps invalide · **409** code déjà existant · **401/403** (Gateway : non connecté ou pas ADMIN) |
 | POST | `/promos/validate` | Vérifier un code | `{code}` | **200** `{code, valid, discountPct, expiresAt}` · **400** corps invalide · **404** code inconnu ou désactivé · **410** code expiré |
 
@@ -101,7 +102,11 @@ Règles :
 | Route | Accès |
 |---|---|
 | `POST /loyalty-promotions/promos` | ADMIN |
-| Tout le reste du service | Utilisateur connecté (token JWT Keycloak valide) |
+| `GET /loyalty-promotions/loyalty/me` | Utilisateur connecté (token JWT Keycloak valide) |
+| `GET /loyalty-promotions/loyalty/{userId}` | Le propriétaire du compte (`userId` = `sub` du token) ou un ADMIN |
+| `POST /loyalty-promotions/promos/validate` | Utilisateur connecté (le service lui-même laisse cette route ouverte, pour les appels entre services) |
+
+Le service **revérifie le JWT** pour `/loyalty/**` (défense en profondeur : même un appel direct sur le port 8087 sans passer par la Gateway est refusé), car la réponse dépend de *qui* appelle.
 
 ## 4. Événements RabbitMQ
 
@@ -157,9 +162,9 @@ Loyalty **n'appelle aucun autre service** : il n'a donc aucune dépendance synch
 
 ## 6. Points à décider avec l'équipe
 
-1. **Type de `userId`** : le contrat utilise `Long`, mais Keycloak identifie les utilisateurs par un UUID (`sub` du token). Il faut choisir (`String` partout, ou une table de correspondance dans le service User).
+1. **Type de `userId`** : le contrat utilise `Long`, mais Keycloak identifie les utilisateurs par un UUID (`sub` du token). **Dans Loyalty, `userId` est maintenant un `String`** (le `sub`), ce qui permet de vérifier le propriétaire d'un compte. Les anciens messages `payment.done` avec un `userId` numérique (`42`) restent acceptés (ils deviennent `"42"`). **À aligner avec l'équipe** : Payment doit envoyer le `sub` Keycloak comme `userId`, et `points.added` publie désormais `userId` en texte.
 2. **Qui applique le code promo ?** Le contrat prévoit `POST /promos/validate` mais n'indique pas quel service l'appelle. Proposition : Booking (ou Payment) appelle Loyalty en synchrone (OpenFeign) avant de calculer le total. Dans ce cas, prévoir une réponse de secours si Loyalty est indisponible (par exemple : on continue sans réduction).
-3. **Droits d'accès au solde** : `GET /loyalty/{userId}` laisse tout utilisateur connecté lire le solde d'un autre. Variante plus sûre : `GET /loyalty/me`, avec l'utilisateur lu dans le JWT.
+3. ~~Droits d'accès au solde~~ **Résolu** : `GET /loyalty/me` lit l'utilisateur dans le JWT, et `GET /loyalty/{userId}` est réservé au propriétaire ou à un ADMIN (403 sinon).
 4. **Consommateur de `points.added`** : aucun pour l'instant.
 
 ## 7. Speech (environ 1 minute)
