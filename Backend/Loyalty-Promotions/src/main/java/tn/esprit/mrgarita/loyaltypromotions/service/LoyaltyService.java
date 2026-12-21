@@ -38,7 +38,7 @@ public class LoyaltyService {
     }
 
     @Transactional(readOnly = true)
-    public LoyaltyAccountResponse getAccount(Long userId) {
+    public LoyaltyAccountResponse getAccount(String userId) {
         return accountRepository.findById(userId)
                 .map(LoyaltyAccountResponse::from)
                 .orElseThrow(() -> new NotFoundException("Loyalty account for user " + userId + " not found"));
@@ -60,7 +60,7 @@ public class LoyaltyService {
     @Transactional
     public long handlePaymentDone(EventEnvelope<PaymentDoneData> event) {
         PaymentDoneData data = event.data();
-        if (data == null || data.userId() == null) {
+        if (data == null || data.userId() == null || data.userId().isBlank()) {
             throw new IllegalArgumentException("payment.done " + event.eventId() + " has no userId");
         }
         if (event.eventId() != null && processedEventRepository.existsById(event.eventId())) {

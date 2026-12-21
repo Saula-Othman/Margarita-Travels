@@ -26,7 +26,8 @@ import lombok.Setter;
 public class LoyaltyAccount {
 
     @Id
-    private Long userId;
+    @Column(length = 64)
+    private String userId;
 
     @Column(nullable = false)
     private long points;

@@ -14,7 +14,7 @@ public class PointsEventPublisher {
 
     private final RabbitTemplate rabbitTemplate;
 
-    public void publishPointsAdded(Long userId, long points) {
+    public void publishPointsAdded(String userId, long points) {
         EventEnvelope<PointsAddedData> event =
                 EventEnvelope.of(RabbitConfig.POINTS_ADDED, new PointsAddedData(userId, points));
         rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, RabbitConfig.POINTS_ADDED, event);
