@@ -1,0 +1,32 @@
+fieldset {
+  margin: 0;
+  min-width: 0;
+}
+
+.head {
+  min-height: 2.75rem;
+  margin-bottom: 0.5rem;
+
+  h2 {
+    font-size: var(--text-lg);
+  }
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem;
+  gap: 1rem;
+}
+
+.art {
+  position: relative;
+  height: 9rem;
+}
+
+.summary {
+  padding: 1.25rem;
+
+  h2 {
+    font-size: var(--text-lg);
+  }
+}

@@ -1,0 +1,173 @@
+<div class="page-head">
+  <h1>Transport</h1>
+  <button type="button" class="btn" (click)="openForm(null)">
+    <app-icon name="plus" />Add a trip
+  </button>
+</div>
+
+<div class="panel panel-flush table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Route</th>
+        <th>Company</th>
+        <th>Departure</th>
+        <th>Arrival</th>
+        <th class="num">Price</th>
+        <th>Seats</th>
+        <th><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (t of trips(); track t.id) {
+        <tr>
+          <td>
+            <strong class="with-icon"
+              ><app-icon [name]="modeOf(t.mode).icon" />{{ t.departureDestination.city }} to
+              {{ t.arrivalDestination.city }}</strong
+            >
+          </td>
+          <td>{{ t.company }}</td>
+          <td>{{ t.departureTime | date: 'd MMM, HH:mm' }}</td>
+          <td>{{ t.arrivalTime | date: 'd MMM, HH:mm' }}</td>
+          <td class="num">{{ t.price | tnd }}</td>
+          <td><app-seats-left [seats]="t.availableSeats" /></td>
+          <td class="actions">
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label="Edit this trip"
+              (click)="openForm(t)"
+            >
+              <app-icon name="pencil" />
+            </button>
+            <button
+              type="button"
+              class="icon-btn danger"
+              aria-label="Delete this trip"
+              (click)="toDelete.set(t)"
+            >
+              <app-icon name="trash-2" />
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="muted">No trip yet.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal
+  [heading]="editing() ? 'Edit the trip' : 'Add a trip'"
+  [open]="formOpen()"
+  (closed)="formOpen.set(false)"
+>
+  <form class="form" [formGroup]="form" (ngSubmit)="save()">
+    <div class="form-row">
+      <div class="field">
+        <label for="mode">Transport</label>
+        <select id="mode" class="input" formControlName="mode">
+          @for (m of modes; track m.value) {
+            <option [value]="m.value">{{ m.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="company">Company</label>
+        <input id="company" class="input" formControlName="company" />
+        @if (form.controls.company.touched && form.controls.company.invalid) {
+          <span class="error">Write the company.</span>
+        }
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="from">From</label>
+        <select id="from" class="input" formControlName="departureDestinationId">
+          <option [value]="0" disabled>Choose a city</option>
+          @for (d of destinations(); track d.id) {
+            <option [value]="d.id">{{ d.city }}</option>
+          }
+        </select>
+        @if (
+          form.controls.departureDestinationId.touched &&
+          form.controls.departureDestinationId.invalid
+        ) {
+          <span class="error">Choose a city.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="to">To</label>
+        <select id="to" class="input" formControlName="arrivalDestinationId">
+          <option [value]="0" disabled>Choose a city</option>
+          @for (d of destinations(); track d.id) {
+            <option [value]="d.id">{{ d.city }}</option>
+          }
+        </select>
+        @if (
+          form.controls.arrivalDestinationId.touched && form.controls.arrivalDestinationId.invalid
+        ) {
+          <span class="error">Choose a city.</span>
+        }
+        @if (form.hasError('sameCity')) {
+          <span class="error">Choose a different city from the departure.</span>
+        }
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="departure">Departure</label>
+        <input id="departure" class="input" type="datetime-local" formControlName="departureTime" />
+        @if (form.controls.departureTime.touched && form.controls.departureTime.invalid) {
+          <span class="error">Choose a date and time.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="arrival">Arrival</label>
+        <input id="arrival" class="input" type="datetime-local" formControlName="arrivalTime" />
+        @if (form.controls.arrivalTime.touched && form.controls.arrivalTime.invalid) {
+          <span class="error">Choose a date and time.</span>
+        }
+        @if (form.hasError('times')) {
+          <span class="error">The arrival must be after the departure.</span>
+        }
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="price">Price (TND)</label>
+        <input id="price" class="input" type="number" min="1" formControlName="price" />
+        @if (form.controls.price.touched && form.controls.price.invalid) {
+          <span class="error">The price must be above 0.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="seats">Available seats</label>
+        <input id="seats" class="input" type="number" min="0" formControlName="availableSeats" />
+      </div>
+    </div>
+    <div class="row">
+      <button type="submit" class="btn">{{ editing() ? 'Save the trip' : 'Add the trip' }}</button>
+      <button type="button" class="btn btn-line" (click)="formOpen.set(false)">Cancel</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-confirm
+  heading="Delete this trip?"
+  [text]="
+    toDelete()?.departureDestination?.city +
+    ' to ' +
+    toDelete()?.arrivalDestination?.city +
+    ' with ' +
+    toDelete()?.company +
+    '. You cannot undo this.'
+  "
+  action="Delete the trip"
+  [open]="!!toDelete()"
+  (confirmed)="remove()"
+  (cancelled)="toDelete.set(null)"
+/>

@@ -1,0 +1,82 @@
+<div [class]="auth.isStaff() ? '' : 'container page'">
+  <div class="page-head">
+    <div>
+      <h1>Claims</h1>
+      @if (!auth.isStaff()) {
+        <p>A problem with a booking? Write to the agency and follow the answer here.</p>
+      }
+    </div>
+    @if (!auth.isStaff()) {
+      <button type="button" class="btn" (click)="openForm()">
+        <app-icon name="plus" />Make a claim
+      </button>
+    }
+  </div>
+
+  @if (tickets(); as list) {
+    @if (list.length) {
+      <ul class="panel panel-flush list">
+        @for (t of list; track t.id) {
+          <li>
+            <a [routerLink]="[auth.isStaff() ? '/admin/claims' : '/claims', t.id]">
+              <span class="text">
+                <strong>{{ t.subject }}</strong>
+                <span class="muted">
+                  @if (auth.isStaff()) {
+                    {{ t.userId | userName }}, booking {{ t.bookingId }}
+                  } @else {
+                    Booking {{ t.bookingId }}
+                  }
+                </span>
+                <span class="last">{{ t.messages[t.messages.length - 1].content }}</span>
+              </span>
+              <app-badge [status]="t.status" />
+              <app-icon name="chevron-right" />
+            </a>
+          </li>
+        }
+      </ul>
+    } @else {
+      <app-empty
+        icon="message-circle"
+        heading="No claim"
+        text="If something goes wrong with a booking, tell us here."
+      />
+    }
+  }
+</div>
+
+<app-modal heading="Make a claim" [open]="formOpen()" (closed)="formOpen.set(false)">
+  <form class="form" [formGroup]="form" (ngSubmit)="send()">
+    <div class="field">
+      <label for="booking">Which booking?</label>
+      <select id="booking" class="input" formControlName="bookingId">
+        <option value="" disabled>Choose a booking</option>
+        @for (b of bookings(); track b.id) {
+          <option [value]="b.id">Booking {{ b.id }}</option>
+        }
+      </select>
+      @if (form.controls.bookingId.touched && form.controls.bookingId.invalid) {
+        <span class="error">Choose the booking with the problem.</span>
+      }
+    </div>
+    <div class="field">
+      <label for="subject">Subject</label>
+      <input id="subject" class="input" formControlName="subject" maxlength="120" />
+      @if (form.controls.subject.touched && form.controls.subject.invalid) {
+        <span class="error">Write a short subject.</span>
+      }
+    </div>
+    <div class="field">
+      <label for="content">What happened?</label>
+      <textarea id="content" class="input" formControlName="content"></textarea>
+      @if (form.controls.content.touched && form.controls.content.invalid) {
+        <span class="error">Describe the problem.</span>
+      }
+    </div>
+    <div class="row">
+      <button type="submit" class="btn">Send the claim</button>
+      <button type="button" class="btn btn-line" (click)="formOpen.set(false)">Cancel</button>
+    </div>
+  </form>
+</app-modal>

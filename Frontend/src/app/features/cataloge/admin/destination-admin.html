@@ -1,0 +1,88 @@
+<div class="page-head">
+  <h1>Destinations</h1>
+  <button type="button" class="btn" (click)="openForm(null)">
+    <app-icon name="plus" />Add a destination
+  </button>
+</div>
+
+<div class="panel panel-flush table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Picture</th>
+        <th>City</th>
+        <th>Country</th>
+        <th><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (d of destinations(); track d.id) {
+        <tr>
+          <td>
+            <div class="thumb"><app-scene [city]="d.city" /></div>
+          </td>
+          <td>
+            <strong>{{ d.city }}</strong>
+          </td>
+          <td>{{ d.country }}</td>
+          <td class="actions">
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.aria-label]="'Edit ' + d.city"
+              (click)="openForm(d)"
+            >
+              <app-icon name="pencil" />
+            </button>
+            <button
+              type="button"
+              class="icon-btn danger"
+              [attr.aria-label]="'Delete ' + d.city"
+              (click)="toDelete.set(d)"
+            >
+              <app-icon name="trash-2" />
+            </button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal
+  [heading]="editing() ? 'Edit the destination' : 'Add a destination'"
+  [open]="formOpen()"
+  (closed)="formOpen.set(false)"
+>
+  <form class="form" [formGroup]="form" (ngSubmit)="save()">
+    <div class="field">
+      <label for="city">City</label>
+      <input id="city" class="input" formControlName="city" />
+      @if (form.controls.city.touched && form.controls.city.invalid) {
+        <span class="error">Write the city.</span>
+      }
+    </div>
+    <div class="field">
+      <label for="country">Country</label>
+      <input id="country" class="input" formControlName="country" />
+      @if (form.controls.country.touched && form.controls.country.invalid) {
+        <span class="error">Write the country.</span>
+      }
+    </div>
+    <div class="row">
+      <button type="submit" class="btn">
+        {{ editing() ? 'Save the destination' : 'Add the destination' }}
+      </button>
+      <button type="button" class="btn btn-line" (click)="formOpen.set(false)">Cancel</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-confirm
+  heading="Delete this destination?"
+  [text]="toDelete()?.city + ' will no longer be in the list. You cannot undo this.'"
+  action="Delete the destination"
+  [open]="!!toDelete()"
+  (confirmed)="remove()"
+  (cancelled)="toDelete.set(null)"
+/>

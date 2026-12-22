@@ -1,0 +1,74 @@
+<div class="page-head">
+  <h1>Promo codes</h1>
+  <button type="button" class="btn" (click)="add()"><app-icon name="plus" />Create a code</button>
+</div>
+
+<div class="panel panel-flush table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th class="num">Discount</th>
+        <th>Valid until</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (p of promos(); track p.code) {
+        <tr>
+          <td>
+            <strong>{{ p.code }}</strong>
+          </td>
+          <td class="num">{{ p.discountPct }}%</td>
+          <td>{{ p.expiresAt | date: 'd MMM y' }}</td>
+          <td><app-badge [status]="statusOf(p)" /></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal heading="Create a promo code" [open]="formOpen()" (closed)="formOpen.set(false)">
+  <form class="form" [formGroup]="form" (ngSubmit)="save()">
+    <div class="field">
+      <label for="code">Code</label>
+      <input
+        id="code"
+        class="input"
+        formControlName="code"
+        autocomplete="off"
+        style="text-transform: uppercase"
+      />
+      @if (form.controls.code.touched && form.controls.code.invalid) {
+        <span class="error">Use 3 to 15 letters or numbers, without spaces.</span>
+      }
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="discount">Discount (%)</label>
+        <input
+          id="discount"
+          class="input"
+          type="number"
+          min="1"
+          max="90"
+          formControlName="discountPct"
+        />
+        @if (form.controls.discountPct.touched && form.controls.discountPct.invalid) {
+          <span class="error">Between 1 and 90.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="expires">Valid until</label>
+        <input id="expires" class="input" type="date" [min]="today" formControlName="expiresAt" />
+        @if (form.controls.expiresAt.touched && form.controls.expiresAt.invalid) {
+          <span class="error">Choose a date.</span>
+        }
+      </div>
+    </div>
+    <div class="row">
+      <button type="submit" class="btn">Create the code</button>
+      <button type="button" class="btn btn-line" (click)="formOpen.set(false)">Cancel</button>
+    </div>
+  </form>
+</app-modal>

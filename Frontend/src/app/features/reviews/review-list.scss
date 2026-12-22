@@ -1,0 +1,18 @@
+section {
+  scroll-margin-top: 6rem;
+}
+
+.head {
+  margin-bottom: 0.5rem;
+}
+
+form {
+  margin-block: 1rem;
+}
+
+.list li {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 1.125rem;
+  border-bottom: 1px solid var(--line);
+}

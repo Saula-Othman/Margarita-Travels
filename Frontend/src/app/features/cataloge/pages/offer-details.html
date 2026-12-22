@@ -1,0 +1,92 @@
+@if (offer(); as offer) {
+  <div class="container page">
+    <a routerLink="/offers" class="with-icon back"
+      ><app-icon name="arrow-left" [size]="18" />All offers</a
+    >
+
+    <div class="split">
+      <div class="stack-lg">
+        <div class="picture"><app-scene [city]="offer.destination.city" /></div>
+        <div>
+          <h1>{{ offer.title }}</h1>
+          <p class="with-icon muted where">
+            @if (type(); as t) {
+              <app-icon [name]="t.icon" />{{ t.label }}
+              {{ placeOf(offer.type, offer.destination.city) }},
+              {{ offer.destination.country }}
+            }
+          </p>
+        </div>
+
+        @if (transports().length) {
+          <section>
+            <h2>How to get to {{ offer.destination.city }}</h2>
+            <ul class="trips">
+              @for (t of transports(); track t.id) {
+                <li>
+                  <app-icon [name]="t.icon" [size]="22" />
+                  <span>
+                    <strong>From {{ t.departureDestination.city }} with {{ t.company }}</strong>
+                    <span class="muted">{{ t.departureTime | date: 'EEE d MMM, HH:mm' }}</span>
+                  </span>
+                  <span class="price">{{ t.price | tnd }}</span>
+                </li>
+              }
+            </ul>
+            <a routerLink="/transport" [queryParams]="{ arrivalId: offer.destination.id }"
+              >See all transport to {{ offer.destination.city }}</a
+            >
+          </section>
+        }
+
+        <app-review-list [offerId]="offer.id" />
+      </div>
+
+      <aside class="panel stack buy">
+        <div class="row between">
+          <span class="price big">{{ offer.price | tnd }}</span>
+          <app-seats-left [seats]="offer.availableSeats" />
+        </div>
+        <p class="muted small">Price for one person. You add the travelers on the next page.</p>
+        @if (offer.availableSeats > 0) {
+          <a [routerLink]="['/bookings/new', offer.id]" class="btn btn-sun btn-block"
+            >Book this offer</a
+          >
+        } @else {
+          <button type="button" class="btn btn-block" disabled>Sold out</button>
+          <a
+            routerLink="/offers"
+            [queryParams]="{ destinationId: offer.destination.id, available: true }"
+          >
+            See other offers in {{ offer.destination.city }}
+          </a>
+        }
+        <p class="small with-icon">
+          <app-icon name="ticket" [size]="18" />You earn
+          {{ offer.price / 10 | number: '1.0-0' }} points per person
+        </p>
+      </aside>
+    </div>
+
+    @if (others().length) {
+      <section class="others">
+        <h2>Also in {{ offer.destination.city }}</h2>
+        <div class="cards">
+          @for (o of others(); track o.id) {
+            <app-offer-card [offer]="o" />
+          }
+        </div>
+      </section>
+    }
+  </div>
+} @else if (offer() === null) {
+  <div class="container page">
+    <app-empty
+      icon="ticket"
+      heading="This offer no longer exists"
+      text="It was removed by the agency, or the address is wrong."
+    >
+      <a routerLink="/offers" class="btn">See all offers</a>
+    </app-empty>
+  </div>
+}

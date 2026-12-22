@@ -1,0 +1,96 @@
+<section class="hero">
+  <app-hero-scene class="art" />
+  <div class="container words">
+    <h1><span>Leave from Tunis,</span> <span>wake up somewhere else</span></h1>
+    <p>Flights, hotels and tours, booked in a few minutes.</p>
+  </div>
+</section>
+
+<div class="container">
+  <form class="search panel" [formGroup]="form" (ngSubmit)="search()" aria-label="Search offers">
+    <fieldset class="types">
+      <legend class="sr-only">What are you looking for?</legend>
+      <label [class.on]="type() === ''">
+        <input
+          type="radio"
+          name="type"
+          class="sr-only"
+          [checked]="type() === ''"
+          (change)="type.set('')"
+        />Everything
+      </label>
+      @for (t of types; track t.value) {
+        <label [class.on]="type() === t.value">
+          <input
+            type="radio"
+            name="type"
+            class="sr-only"
+            [checked]="type() === t.value"
+            (change)="type.set(t.value)"
+          />
+          <app-icon [name]="t.icon" [size]="18" />{{ t.label }}s
+        </label>
+      }
+    </fieldset>
+    <div class="fields">
+      <div class="field">
+        <label for="home-destination">Where to</label>
+        <select id="home-destination" class="input" formControlName="destinationId">
+          <option value="">Anywhere</option>
+          @for (d of destinations(); track d.id) {
+            <option [value]="d.id">{{ d.city }}, {{ d.country }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="home-price">Budget for one person</label>
+        <select id="home-price" class="input" formControlName="maxPrice">
+          <option value="">Any budget</option>
+          <option value="500">Up to 500 TND</option>
+          <option value="1000">Up to 1,000 TND</option>
+          <option value="2000">Up to 2,000 TND</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-sun"><app-icon name="search" />Search offers</button>
+    </div>
+  </form>
+</div>
+
+<section class="container block">
+  <div class="page-head">
+    <div>
+      <h2>From sunrise in Istanbul to night in Dubai</h2>
+      <p>Pick the hour you like. Prices are for one person.</p>
+    </div>
+  </div>
+  <div class="posters">
+    @for (p of posters(); track p.destination.id) {
+      <app-poster [destination]="p.destination" [count]="p.count" [from]="p.from" />
+    }
+  </div>
+</section>
+
+<section class="container block">
+  <div class="page-head">
+    <div>
+      <h2>Almost full</h2>
+      <p>The offers with the fewest seats left.</p>
+    </div>
+    <a routerLink="/offers">See all offers</a>
+  </div>
+  <div class="cards">
+    @for (offer of almostFull(); track offer.id) {
+      <app-offer-card [offer]="offer" />
+    }
+  </div>
+</section>
+
+<section class="points">
+  <div class="container row between">
+    <div>
+      <h2>Every 10 TND gives you one point</h2>
+      <p>Points are added as soon as your payment is confirmed.</p>
+    </div>
+    <a routerLink="/points" class="btn btn-line">See my points</a>
+  </div>
+</section>

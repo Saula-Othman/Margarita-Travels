@@ -1,0 +1,19 @@
+.tools,
+.invoice {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.tools {
+  margin-bottom: 1rem;
+}
+
+@media print {
+  .tools {
+    display: none;
+  }
+
+  .invoice {
+    border: 0;
+  }
+}

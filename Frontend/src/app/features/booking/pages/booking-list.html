@@ -1,0 +1,83 @@
+<div class="container page">
+  <div class="page-head"><h1>My bookings</h1></div>
+
+  @if (rows(); as rows) {
+    <div class="stack">
+      @for (row of rows; track row.booking.id) {
+        <article class="ticket">
+          <div class="stack main">
+            <div class="row between">
+              <app-badge [status]="row.booking.status" />
+              <span class="small muted">Booking {{ row.booking.id }}</span>
+            </div>
+            <div>
+              <h2>{{ row.offer?.title ?? 'Offer removed from the site' }}</h2>
+              @if (row.offer; as offer) {
+                <p class="muted">{{ offer.destination.city }}, {{ offer.destination.country }}</p>
+              }
+            </div>
+            <p><span class="muted">For</span> {{ row.names }}</p>
+          </div>
+          <div class="stub">
+            <span class="price">{{ row.booking.totalPrice | tnd }}</span>
+            @switch (row.booking.status) {
+              @case ('PENDING') {
+                <a [routerLink]="['/checkout', row.booking.id]" class="btn btn-sun btn-block"
+                  >Pay now</a
+                >
+                <button type="button" class="btn-link" (click)="toCancel.set(row.booking)">
+                  Cancel booking
+                </button>
+              }
+              @case ('CONFIRMED') {
+                @if (row.invoiceId) {
+                  <a [routerLink]="['/invoices', row.invoiceId]" class="btn btn-line btn-block"
+                    >See the invoice</a
+                  >
+                }
+                <a routerLink="/claims" [queryParams]="{ bookingId: row.booking.id }"
+                  >Make a claim</a
+                >
+                <button type="button" class="btn-link" (click)="toCancel.set(row.booking)">
+                  Cancel booking
+                </button>
+              }
+              @case ('COMPLETED') {
+                <a
+                  [routerLink]="['/offers', row.booking.offerId]"
+                  fragment="reviews"
+                  class="btn btn-line btn-block"
+                  >Write a review</a
+                >
+                @if (row.invoiceId) {
+                  <a [routerLink]="['/invoices', row.invoiceId]">See the invoice</a>
+                }
+                <a routerLink="/claims" [queryParams]="{ bookingId: row.booking.id }"
+                  >Make a claim</a
+                >
+              }
+            }
+          </div>
+        </article>
+      } @empty {
+        <app-empty
+          icon="ticket"
+          heading="You have no booking yet"
+          text="Your trips will be here, with their invoices."
+        >
+          <a routerLink="/offers" class="btn">Find an offer</a>
+        </app-empty>
+      }
+    </div>
+  }
+</div>
+
+<app-confirm
+  heading="Cancel this booking?"
+  text="Your seats go back on sale right away. If you have paid, the agency will refund you."
+  action="Cancel the booking"
+  keep="Keep my booking"
+  [open]="!!toCancel()"
+  (confirmed)="cancel()"
+  (cancelled)="toCancel.set(null)"
+/>

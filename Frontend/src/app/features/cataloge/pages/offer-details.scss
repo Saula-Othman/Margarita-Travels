@@ -1,0 +1,72 @@
+.picture {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-poster);
+  overflow: hidden;
+}
+
+.page {
+  padding-top: 1.25rem;
+}
+
+.back {
+  min-height: 2.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.where {
+  margin-top: 0.5rem;
+  font-size: var(--text-lg);
+}
+
+.big {
+  font-size: var(--text-2xl);
+}
+
+section h2 {
+  margin-bottom: 1rem;
+}
+
+.trips {
+  margin-bottom: 0.75rem;
+
+  li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 1rem;
+    padding-block: 0.875rem;
+    border-top: 1px solid var(--line);
+
+    &:last-child {
+      border-bottom: 1px solid var(--line);
+    }
+
+    > span:nth-child(2) {
+      display: grid;
+    }
+  }
+}
+
+.others {
+  margin-top: 4rem;
+}
+
+/* on phones, the price and the button stay at the bottom of the screen */
+@media (max-width: 899px) {
+  .buy {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 5;
+    gap: 0.75rem;
+    padding: 1rem;
+
+    > p {
+      display: none;
+    }
+
+    .big {
+      font-size: var(--text-xl);
+    }
+  }
+}

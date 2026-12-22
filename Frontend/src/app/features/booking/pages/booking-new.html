@@ -1,0 +1,110 @@
+<div class="container page">
+  @if (offer(); as offer) {
+    <div class="page-head">
+      <div>
+        <h1>Who is traveling?</h1>
+        <p>Write the names as they appear on the passport.</p>
+      </div>
+    </div>
+
+    <form class="split" [formGroup]="form" (ngSubmit)="book()">
+      <div class="stack">
+        @for (group of travelers.controls; track group; let i = $index) {
+          <fieldset class="panel" formArrayName="travelers">
+            <ng-container [formGroupName]="i">
+              <legend class="sr-only">Traveler {{ i + 1 }}</legend>
+              <div class="row between head">
+                <h2>Traveler {{ i + 1 }}</h2>
+                @if (count() > 1) {
+                  <button
+                    type="button"
+                    class="icon-btn danger"
+                    [attr.aria-label]="'Remove traveler ' + (i + 1)"
+                    (click)="remove(i)"
+                  >
+                    <app-icon name="trash-2" />
+                  </button>
+                }
+              </div>
+              <div class="fields">
+                <div class="field">
+                  <label [for]="'name' + i">Full name</label>
+                  <input
+                    [id]="'name' + i"
+                    class="input"
+                    formControlName="fullName"
+                    autocomplete="off"
+                  />
+                  @if (group.controls.fullName.touched && group.controls.fullName.invalid) {
+                    <span class="error">Write the full name.</span>
+                  }
+                </div>
+                <div class="field">
+                  <label [for]="'age' + i">Age</label>
+                  <input
+                    [id]="'age' + i"
+                    class="input"
+                    type="number"
+                    min="0"
+                    max="120"
+                    formControlName="age"
+                  />
+                  @if (group.controls.age.touched && group.controls.age.invalid) {
+                    <span class="error">0 to 120.</span>
+                  }
+                </div>
+              </div>
+            </ng-container>
+          </fieldset>
+        }
+        @if (count() < offer.availableSeats) {
+          <div>
+            <button type="button" class="btn btn-line" (click)="add()">
+              <app-icon name="plus" />Add a traveler
+            </button>
+          </div>
+        } @else {
+          <p class="scarce">You have taken the last seats of this offer.</p>
+        }
+      </div>
+
+      <aside class="panel panel-flush">
+        <div class="art"><app-scene [city]="offer.destination.city" /></div>
+        <div class="stack summary">
+          <div>
+            <h2>{{ offer.title }}</h2>
+            <p class="muted">{{ offer.destination.city }}, {{ offer.destination.country }}</p>
+          </div>
+          <dl class="facts">
+            <div>
+              <dt>{{ offer.price | tnd }} × {{ count() }}</dt>
+              <dd><app-seats-left [seats]="offer.availableSeats" /></dd>
+            </div>
+            <div class="total">
+              <dt>Total</dt>
+              <dd class="price">{{ offer.price * count() | tnd }}</dd>
+            </div>
+          </dl>
+          <button
+            type="submit"
+            class="btn btn-sun btn-block"
+            [disabled]="sending() || offer.availableSeats === 0"
+          >
+            Go to payment
+          </button>
+          <p class="small muted">
+            Your seats are held until you pay. You can cancel from My bookings.
+          </p>
+        </div>
+      </aside>
+    </form>
+  } @else if (offer() === null) {
+    <app-empty
+      icon="ticket"
+      heading="This offer no longer exists"
+      text="Choose another one to continue."
+    >
+      <a routerLink="/offers" class="btn">See all offers</a>
+    </app-empty>
+  }
+</div>

@@ -1,0 +1,46 @@
+:root {
+  /* Sea: text, links, main buttons */
+  --ink: #0b2e42;
+  --ink-soft: #46606f;
+  --sea: #0369a1;
+  --sea-dark: #075985;
+  --sky: #0ea5e9;
+  --sky-pale: #d9effa;
+  --mist: #f0f9ff;
+
+  /* Sun: only for the one action that matters on a page, and for "few seats left" */
+  --sun: #cc4409;
+  --sun-dark: #a83606;
+  --sun-pale: #ffe9dc;
+
+  /* Neutral */
+  --white: #ffffff;
+  --line: #c9dfeb;
+  --line-strong: #86a5b6;
+
+  /* Status */
+  --ok: #17694a;
+  --ok-pale: #dcf3e8;
+  --warn: #8a5300;
+  --warn-pale: #fff0cf;
+  --danger: #b42318;
+  --danger-pale: #fde7e4;
+
+  /* Type */
+  --font-display: 'Poppins', system-ui, sans-serif;
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: clamp(2.25rem, 1.4rem + 3.2vw, 3.75rem);
+
+  /* Shape: posters are printed paper (sharp), controls are soft */
+  --r-poster: 4px;
+  --r-control: 10px;
+  --r-panel: 16px;
+
+  --page: 1200px;
+  --gutter: clamp(1rem, 4vw, 2rem);
+}
