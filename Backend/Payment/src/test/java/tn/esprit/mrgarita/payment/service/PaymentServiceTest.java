@@ -41,10 +41,20 @@ class PaymentServiceTest {
     @Mock RabbitTemplate rabbitTemplate;
 
     PaymentService service;
+    tn.esprit.mrgarita.payment.finance.Checkout checkout;
+
+    private PaymentResponse pay(PaymentRequest request) {
+        return checkout.pay(request,2L,null);
+    }
 
     @BeforeEach
     void setUp() {
         service = new PaymentService(paymentRepository, invoiceRepository, bookingClient, rabbitTemplate);
+        checkout = new tn.esprit.mrgarita.payment.finance.Checkout(
+                mock(tn.esprit.mrgarita.payment.finance.Schedules.class),
+                mock(tn.esprit.mrgarita.payment.finance.Notices.class),
+                service, paymentRepository, mock(tn.esprit.mrgarita.payment.finance.TestStripe.class),
+                mock(jakarta.persistence.EntityManager.class));
     }
 
     private void stubSaves() {
@@ -66,7 +76,7 @@ class PaymentServiceTest {
         });
         stubSaves();
 
-        PaymentResponse res = service.pay(new PaymentRequest(5L, PaymentMethod.CARD, "4242424242424242"));
+        PaymentResponse res = pay(new PaymentRequest(5L, PaymentMethod.CARD, "4242424242424242"));
 
         assertEquals(PaymentStatus.COMPLETED, res.status());
         assertEquals(2L, res.userId());
@@ -81,7 +91,7 @@ class PaymentServiceTest {
         when(paymentRepository.existsByBookingIdAndStatus(5L, PaymentStatus.COMPLETED)).thenReturn(false);
         stubSaves();
 
-        PaymentResponse res = service.pay(new PaymentRequest(5L, PaymentMethod.CARD, "4000000000000000"));
+        PaymentResponse res = pay(new PaymentRequest(5L, PaymentMethod.CARD, "4000000000000000"));
 
         assertEquals(PaymentStatus.FAILED, res.status());
         assertNull(res.invoiceId());
@@ -95,7 +105,7 @@ class PaymentServiceTest {
         when(paymentRepository.existsByBookingIdAndStatus(5L, PaymentStatus.COMPLETED)).thenReturn(true);
 
         ApiException e = assertThrows(ApiException.class,
-                () -> service.pay(new PaymentRequest(5L, PaymentMethod.CARD, "4242424242424242")));
+                () -> pay(new PaymentRequest(5L, PaymentMethod.CARD, "4242424242424242")));
         assertEquals(HttpStatus.CONFLICT, e.getStatus());
         verify(paymentRepository, never()).save(any());
     }
@@ -105,7 +115,7 @@ class PaymentServiceTest {
         when(bookingClient.getBooking(5L)).thenReturn(new BookingDto(5L, 2L, new BigDecimal("350.00"), "CANCELLED"));
 
         ApiException e = assertThrows(ApiException.class,
-                () -> service.pay(new PaymentRequest(5L, PaymentMethod.CASH, null)));
+                () -> pay(new PaymentRequest(5L, PaymentMethod.CASH, null)));
         assertEquals(HttpStatus.CONFLICT, e.getStatus());
     }
 
@@ -117,7 +127,7 @@ class PaymentServiceTest {
                 .thenThrow(new FeignException.NotFound("not found", request, null, Collections.emptyMap()));
 
         ApiException e = assertThrows(ApiException.class,
-                () -> service.pay(new PaymentRequest(5L, PaymentMethod.CASH, null)));
+                () -> pay(new PaymentRequest(5L, PaymentMethod.CASH, null)));
         assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
     }
 

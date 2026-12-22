@@ -1,0 +1,31 @@
+# Payment et facturation
+
+Toutes les routes ci-dessous passent par la passerelle à l'adresse http://localhost:8080/payment. Envoyer Authorization avec Bearer et le jeton d'accès Keycloak de margarita-app. Le compte client doit avoir un userId numérique attribué par l'équipe et identique à celui de Booking. Les opérations de gestion vérifient realm_access.roles (AGENT ou ADMIN).
+
+## Parcours pour le frontend commun
+
+1. Booking doit fournir id, userId, totalPrice en TND, status et departureDate au format AAAA-MM-JJ via GET /bookings/{id}. Sans date, seul le paiement intégral est disponible et le remboursement calculé est bloqué.
+2. Envoyer POST /payments avec un exemple de corps de simulation.
+
+```json
+{"bookingId":42,"method":"CARD","cardNumber":"4242424242424242","installments":3,"installmentNumber":1,"currency":"EUR"}
+```
+
+3. Lire GET /payments/plans/42 puis envoyer le numéro suivant avec le même choix de devise et de durée. Les échéances sont espacées de 30 jours et doivent précéder le départ. Un paiement anticipé est permis. Le dernier versement absorbe le reliquat d'arrondi en TND. La référence payment.done correspond au dernier versement et son montant à la réservation entière.
+4. Lire GET /payments/me?page=0&size=20, GET /payments/{id}, GET /invoices/{id} et GET /invoices/{id}/pdf. Le QR encode GET /invoices/{id}/verify/{number}. Le client du scanner doit joindre son jeton. Comparer la réponse au document. PAYMENT_PUBLIC_URL définit la racine publique avec /payment, sans barre finale. Le QR vérifie le registre, sans signature du fichier.
+5. Lire GET /payments/plans/42/refund. Pour annuler le plan entier, un agent ou admin appelle POST /payments/plans/42/cancel. POST /payments/{id}/refund annule également tout le plan de cette transaction. Le service crédite le portefeuille en TND, y compris pour Stripe test. Les anciens paiements sans plan conservent leur remboursement historique. L'annulation concerne Payment uniquement. L'équipe Booking doit synchroniser les annulations de réservation.
+6. GET /payments/wallet donne le solde. Utiliser WALLET pour régler les échéances si le solde suffit. GET /payments/notifications liste les 100 derniers messages.
+
+Les jours avant le départ sont calculés à Tunis. Les taux de crédit appliqués aux sommes versées sont de 100 % au-delà de 30 jours, 75 % de 15 à 30, 50 % de 7 à 14 et 0 % de 1 à 6. À partir du départ, l'annulation est fermée.
+
+## Démonstration
+
+- CARD simule un refus HTTP 402 avec un numéro fictif finissant par 0000. Ne jamais saisir de vraie carte. CASH et BANK_TRANSFER simulent un règlement immédiat.
+- GET /payments/convert?amount=900&currency=EUR utilise les taux pédagogiques fixes de 0,30 EUR ou 0,32 USD par TND. La comptabilité interne reste en TND.
+- STRIPE_TEST utilise le moyen de test pm_card_visa via PaymentIntent en EUR ou USD avec une clé sk_test_ uniquement. Définir PAYMENT_STRIPE_TESTKEY ou la propriété payment.stripe.test-key. Aucun formulaire Stripe réel ni clé dans le dépôt.
+- Les notifications sont enregistrées en base. Les rappels démarrent trois jours avant la date, puis le jour même et une fois en retard. Le serveur vérifie chaque minute. Un envoi SMTP nécessite payment.mail.from, les propriétés spring.mail.host, port et les paramètres d'authentification/TLS adaptés au serveur de test. Utiliser une boîte de test. Le destinataire vient du jeton avec email_verified vrai. En cas d'échec, trois tentatives au maximum. Les factures sont jointes au format PDF.
+- GET /payments/admin/dashboard?from=2026-01-01&to=2026-12-31 fournit les indicateurs et données des graphiques. Même période sur /payments/admin/report.xlsx et /payments/admin/report.pdf. Les dates sont inclusives (un an maximum). Le net des opérations inclut les paiements par portefeuille et déduit les crédits à leur date effective. Les retards sont ceux du jour.
+
+## Tests et intégration
+
+Lancer `mvn test` avec Java 17 ou supérieur. Les tests utilisent H2, Booking et RabbitMQ simulés. La configuration MySQL de développement utilise Hibernate update. Vérifier les colonnes enum method et status sur une base déjà créée et préparer les migrations avant déploiement. Les rappels supposent une instance de Payment. Aucune donnée du registre de l'ancienne démo Angular n'est importée.

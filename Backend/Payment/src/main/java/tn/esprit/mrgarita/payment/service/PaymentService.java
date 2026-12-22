@@ -25,7 +25,6 @@ import tn.esprit.mrgarita.payment.repository.PaymentRepository;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -37,11 +36,7 @@ public class PaymentService {
     private final BookingClient bookingClient;
     private final RabbitTemplate rabbitTemplate;
 
-    /**
-     * Pays a booking. The amount and the user come from Booking.
-     * A declined payment is saved with status FAILED and returned (the controller answers 402).
-     */
-    public PaymentResponse pay(PaymentRequest req) {
+    public BookingDto checkedBooking(PaymentRequest req) {
         if (req.method() == PaymentMethod.CARD
                 && (req.cardNumber() == null || !req.cardNumber().matches("[0-9]{12,19}"))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Simulation requires 12 to 19 card digits");
@@ -51,22 +46,24 @@ public class PaymentService {
         if ("CANCELLED".equalsIgnoreCase(booking.status())) {
             throw new ApiException(HttpStatus.CONFLICT, "Booking " + booking.id() + " is cancelled");
         }
-        if (paymentRepository.existsByBookingIdAndStatus(booking.id(), PaymentStatus.COMPLETED)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Booking " + booking.id() + " is already paid");
-        }
+        if(!req.bookingId().equals(booking.id()) || booking.totalPrice().signum()<=0 ||
+                booking.totalPrice().stripTrailingZeros().scale()>2 || booking.status()==null)
+            throw new ApiException(HttpStatus.BAD_GATEWAY,"Invalid Booking data");
+        return booking;
+    }
 
+    public PaymentResponse record(PaymentRequest req,BookingDto booking,java.math.BigDecimal amount,
+                                  boolean declined,String reference,int index,int parts,String currency) {
         Payment payment = Payment.builder()
                 .bookingId(booking.id())
                 .userId(booking.userId())
-                .amount(booking.totalPrice())
+                .amount(amount).currency(currency).installmentNumber(index).installments(parts)
+                .convertedAmount(tn.esprit.mrgarita.payment.finance.Rates.convert(amount,currency))
                 .method(req.method())
                 .status(PaymentStatus.PENDING)
-                .transactionRef("TXN-" + UUID.randomUUID())
+                .transactionRef(reference)
                 .build();
 
-        // Simulated gateway: a card number ending with 0000 is declined.
-        boolean declined = req.method() == PaymentMethod.CARD
-                && req.cardNumber() != null && req.cardNumber().endsWith("0000");
         if (declined) {
             payment.setStatus(PaymentStatus.FAILED);
             payment.setFailureReason("Card declined");
@@ -77,11 +74,11 @@ public class PaymentService {
 
         if (payment.getStatus() == PaymentStatus.COMPLETED) {
             payment.setInvoice(createInvoice(payment));
-            publish(RabbitConfig.PAYMENT_DONE, Map.of(
+            if(index==parts) publish(RabbitConfig.PAYMENT_DONE, Map.of(
                     "paymentId", payment.getId(),
                     "bookingId", payment.getBookingId(),
                     "userId", payment.getUserId(),
-                    "amount", payment.getAmount()));
+                    "amount", booking.totalPrice()));
         } else {
             publish(RabbitConfig.PAYMENT_FAILED, Map.of(
                     "paymentId", payment.getId(),
@@ -157,6 +154,15 @@ public class PaymentService {
 
     /** The payment is already saved: if RabbitMQ is down we log instead of failing the request. */
     private void publish(String routingKey, Map<String, Object> data) {
+        if(org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()){
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization(){
+                        @Override public void afterCommit(){send(routingKey,data);}
+                    });
+        }else send(routingKey,data);
+    }
+
+    private void send(String routingKey, Map<String,Object> data) {
         try {
             rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, routingKey, EventEnvelope.of(routingKey, data));
         } catch (AmqpException e) {

@@ -11,7 +11,7 @@ import tn.esprit.mrgarita.payment.exception.ApiException;
 class PaymentIdentity {
     private final JwtDecoder decoder;
 
-    long owner(String header) {
+    Jwt token(String header) {
         if (header == null || !header.startsWith("Bearer ") || header.substring(7).isBlank()) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Missing bearer token");
         }
@@ -25,6 +25,19 @@ class PaymentIdentity {
                 !"Bearer".equals(jwt.getClaimAsString("typ")) || jwt.getExpiresAt() == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Expected application access token");
         }
+        return jwt;
+    }
+
+    void staff(String header) {
+        var access=token(header).getClaimAsMap("realm_access");
+        if(access==null || !(access.get("roles") instanceof java.util.Collection<?> roles)
+                || !(roles.contains("ADMIN") || roles.contains("AGENT")))
+            throw new ApiException(HttpStatus.FORBIDDEN,"Staff only");
+    }
+
+    long owner(String header){return owner(token(header));}
+
+    long owner(Jwt jwt) {
         long owner;
         try {
             owner = Long.parseLong(String.valueOf(jwt.getClaims().get("userId")));

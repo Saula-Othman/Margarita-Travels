@@ -11,5 +11,11 @@ public record PaymentRequest(
         @NotNull Long bookingId,
         @NotNull PaymentMethod method,
         /** Simulation only, never stored. A card ending with 0000 is declined. */
-        String cardNumber
-) {}
+        String cardNumber,
+        @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(4) Integer installments,
+        Integer installmentNumber, String currency
+) {
+    public PaymentRequest(Long id,PaymentMethod method,String card){
+        this(id,method,card,null,null,null);
+    }
+}

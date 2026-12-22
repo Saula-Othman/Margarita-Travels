@@ -46,15 +46,31 @@ public final class InvoicePdf {
         row(590, "Date d’émission", DATE.format(i.issuedAt()) + " (Tunis)");
         row(545, "Réservation", "#" + i.bookingId());
         row(500, "Paiement", "#" + i.paymentId());
-        row(455, "Statut", i.refundedAt() == null ? "Payé" : "Remboursé le " + DATE.format(i.refundedAt()));
+        String status="Payé";
+        if(i.refundedAt()!=null)status=i.refundAmount()==null || i.amount().compareTo(i.refundAmount())==0 ?
+                "Remboursé le "+DATE.format(i.refundedAt()) : "Annulé - Crédit : "+i.refundAmount()+" TND";
+        row(455,"Statut",status);
+        if(i.installments()!=null)row(419,"Échéance",i.installmentNumber()+" / "+i.installments());
         out.setNonStrokingColor(0.88f, 0.96f, 0.94f);
         out.addRect(48, 315, 499, 82);
         out.fill();
         out.setNonStrokingColor(0f, 0.35f, 0.32f);
         text(65, 351, bold, 14, "Montant initial");
         text(258, 348, bold, 22, String.format(Locale.FRANCE, "%.2f TND", i.amount()));
-        text(48, 243, bold, 15, "Solde dû");
-        text(258, 243, bold, 15, "0,00 TND");
+        if(i.currency()!=null) row(280,"Équivalent simulé",i.convertedAmount()+" "+i.currency());
+        String root=System.getenv().getOrDefault("PAYMENT_PUBLIC_URL","http://localhost:8080/payment");
+        String url=root+"/invoices/"+i.id()+"/verify/"+i.invoiceNumber();
+        try {
+            var qr=new com.google.zxing.qrcode.QRCodeWriter().encode(url,com.google.zxing.BarcodeFormat.QR_CODE,0,0);
+            float unit=126f/qr.getWidth();
+            out.setNonStrokingColor(0f);
+            for(int y=0;y<qr.getHeight();y++)
+                for(int x=0;x<qr.getWidth();x++)
+                    if(qr.get(x,y))out.addRect(48+x*unit,122+(qr.getHeight()-1-y)*unit,unit,unit);
+            out.fill();
+        }catch(com.google.zxing.WriterException ex){throw new IOException("Invoice QR",ex);}
+        text(195,195,bold,14,"Vérification de la facture");
+        text(195,170,normal,11,"Connexion requise avec le compte du titulaire.");
         out.setNonStrokingColor(0.25f);
         text(48, 84, bold, 11, "SIMULATION PÉDAGOGIQUE");
         text(48, 62, normal, 10, "Document de démonstration sans valeur fiscale. Aucun débit bancaire réel.");

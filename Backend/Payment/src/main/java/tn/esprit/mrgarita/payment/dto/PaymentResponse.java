@@ -10,12 +10,15 @@ import java.time.Instant;
 public record PaymentResponse(
         Long id, Long bookingId, Long userId, BigDecimal amount,
         PaymentMethod method, PaymentStatus status, String transactionRef,
-        String failureReason, Instant createdAt, Instant refundedAt, Long invoiceId) {
+        String failureReason, Instant createdAt, Instant refundedAt, Long invoiceId,
+        Integer installmentNumber, Integer installments, String currency,
+        BigDecimal convertedAmount, BigDecimal refundAmount) {
 
     public static PaymentResponse from(Payment p) {
         return new PaymentResponse(p.getId(), p.getBookingId(), p.getUserId(), p.getAmount(),
                 p.getMethod(), p.getStatus(), p.getTransactionRef(), p.getFailureReason(),
                 p.getCreatedAt(), p.getRefundedAt(),
-                p.getInvoice() == null ? null : p.getInvoice().getId());
+                p.getInvoice() == null ? null : p.getInvoice().getId(), p.getInstallmentNumber(),
+                p.getInstallments(), p.getCurrency(), p.getConvertedAmount(), p.getRefundAmount());
     }
 }

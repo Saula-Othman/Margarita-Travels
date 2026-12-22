@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties={"payment.stripe.test-key=","payment.mail.from=agency@example.invalid"})
 class PaymentApiTest {
     @MockitoBean BookingClient booking;
     @MockitoBean RabbitTemplate rabbit;
@@ -72,11 +72,16 @@ class PaymentApiTest {
 
     @BeforeEach
     void setup(@Autowired WebApplicationContext context) {
+        when(decoder.decode("owner")).thenReturn(client(7));
+        when(decoder.decode("staff")).thenReturn(Jwt.withTokenValue("staff").header("alg","RS256")
+                .claim("azp","margarita-app").claim("typ","Bearer")
+                .claim("realm_access",java.util.Map.of("roles",java.util.List.of("ADMIN")))
+                .expiresAt(Instant.now().plusSeconds(300)).build());
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
     }
 
     private ResultActions pay(String number) throws Exception {
-        return mvc.perform(post("/payments").contentType("application/json")
+        return mvc.perform(post("/payments").header("Authorization","Bearer owner").contentType("application/json")
                 .content("""
                         {"bookingId":42,"method":"CARD","cardNumber":%s}
                         """.formatted(number == null ? "null" : "\"" + number + "\"")));
@@ -98,7 +103,7 @@ class PaymentApiTest {
     @Test
     void declinedThenPaidInvoicedAndRefundedOnce() throws Exception {
         when(booking.getBooking(42L)).thenReturn(
-                new BookingDto(42L, 7L, new BigDecimal("2700.00"), "PENDING"));
+                new BookingDto(42L, 7L, new BigDecimal("2700.00"), "PENDING", java.time.LocalDate.now().plusDays(60)));
         pay("4000000000000000").andExpect(status().isPaymentRequired())
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.invoiceId").doesNotExist());
@@ -108,7 +113,7 @@ class PaymentApiTest {
                 .andExpect(jsonPath("$.amount").value(2700.0))
                 .andReturn();
         var paid = mapper.readValue(result.getResponse().getContentAsByteArray(), PaymentResponse.class);
-        mvc.perform(get("/payments/{id}", paid.id())).andExpect(status().isOk())
+        mvc.perform(get("/payments/{id}", paid.id()).header("Authorization","Bearer owner")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.invoiceId").value(paid.invoiceId().intValue()));
         when(decoder.decode("owner")).thenReturn(client(7));
         when(decoder.decode("other")).thenReturn(client(8));
@@ -123,6 +128,18 @@ class PaymentApiTest {
                 .andExpect(header().string("Content-Disposition",
                         "attachment; filename=\"facture-" + paid.invoiceId() + ".pdf\""))
                 .andReturn().getResponse().getContentAsByteArray();
+        try(var document=org.apache.pdfbox.Loader.loadPDF(pdf)){
+            var image=new org.apache.pdfbox.rendering.PDFRenderer(document).renderImageWithDPI(0,144);
+            int w=image.getWidth(),h=image.getHeight();
+            var luminance=new com.google.zxing.RGBLuminanceSource(w,h,image.getRGB(0,0,w,h,null,0,w));
+            var bitmap=new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(luminance));
+            String url=new com.google.zxing.qrcode.QRCodeReader().decode(bitmap).getText();
+            String verify=url.substring(url.indexOf("/invoices/"));
+            mvc.perform(get(verify).header("Authorization","Bearer owner")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.bookingId").value(42));
+            mvc.perform(get(verify).header("Authorization","Bearer other")).andExpect(status().isNotFound());
+            mvc.perform(get(verify+"wrong").header("Authorization","Bearer owner")).andExpect(status().isNotFound());
+        }
         String text = pdfText(pdf);
         org.junit.jupiter.api.Assertions.assertTrue(text.contains("2700,00 TND") && text.contains("Payé")
                 && text.contains("#42") && text.contains("INV-"));
@@ -132,9 +149,9 @@ class PaymentApiTest {
                 .andExpect(jsonPath("$.paymentId").value(paid.id().intValue()))
                 .andExpect(jsonPath("$.amount").value(2700.0));
         pay("4242424242424242").andExpect(status().isConflict());
-        mvc.perform(post("/payments/{id}/refund", paid.id())).andExpect(status().isOk())
+        mvc.perform(post("/payments/{id}/refund", paid.id()).header("Authorization","Bearer staff")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REFUNDED"));
-        mvc.perform(post("/payments/{id}/refund", paid.id())).andExpect(status().isConflict());
+        mvc.perform(post("/payments/{id}/refund", paid.id()).header("Authorization","Bearer staff")).andExpect(status().isConflict());
         byte[] refunded = mvc.perform(get(path + "/pdf").header("Authorization", "Bearer owner"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         org.junit.jupiter.api.Assertions.assertTrue(pdfText(refunded).contains("Remboursé le"));
@@ -152,5 +169,104 @@ class PaymentApiTest {
     void bookingUnavailable() throws Exception {
         when(booking.getBooking(42L)).thenThrow(mock(FeignException.ServiceUnavailable.class));
         pay("4242424242424242").andExpect(status().isServiceUnavailable());
+    }
+    @Autowired tn.esprit.mrgarita.payment.finance.Delivery delivery;
+
+    private ResultActions purchase(long bookingId, String method,int count,int index) throws Exception {
+        return mvc.perform(post("/payments").header("Authorization","Bearer owner")
+                .contentType("application/json").content("""
+                    {"bookingId":%d,"method":"%s","installments":%d,"installmentNumber":%d,"currency":"EUR"}
+                    """.formatted(bookingId,method,count,index)));
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void installmentJourney() throws Exception {
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Africa/Tunis"));
+        when(decoder.decode("owner")).thenReturn(client(57));
+        when(booking.getBooking(55L)).thenReturn(new BookingDto(55L,57L,new BigDecimal("2700"),"PENDING",today.plusDays(80)));
+        purchase(55,"CASH",3,1).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value(900.0)).andExpect(jsonPath("$.convertedAmount").value(270.0));
+        delivery.remind(today.plusDays(27));
+        delivery.remind(today.plusDays(27));
+        mvc.perform(get("/payments/notifications").header("Authorization","Bearer owner"))
+                .andExpect(jsonPath("$[?(@.message =~ /.*Échéance 2.*/)]").isNotEmpty());
+        purchase(55,"CASH",3,2).andExpect(status().isCreated());
+        mvc.perform(get("/payments/plans/55").header("Authorization","Bearer owner"))
+                .andExpect(jsonPath("$.remainingTnd").value(900.0));
+        mvc.perform(post("/payments/plans/55/cancel").header("Authorization","Bearer staff"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.creditTnd").value(1800.0));
+        when(booking.getBooking(56L)).thenReturn(new BookingDto(56L,57L,new BigDecimal("100.01"),"PENDING",today.plusDays(20)));
+        purchase(56,"WALLET",1,1).andExpect(status().isCreated());
+        mvc.perform(get("/payments/plans/56/refund").header("Authorization","Bearer owner"))
+                .andExpect(jsonPath("$.percent").value(75)).andExpect(jsonPath("$.creditTnd").value(75.01));
+        mvc.perform(post("/payments/plans/56/cancel").header("Authorization","Bearer staff")).andExpect(status().isOk());
+        mvc.perform(get("/payments/wallet").header("Authorization","Bearer owner")).andExpect(jsonPath("$.balanceTnd").value(1775.0));
+        String range="?from="+today+"&to="+today;
+        mvc.perform(get("/payments/admin/dashboard"+range).header("Authorization","Bearer staff"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.byMethod.WALLET").value(100.01));
+        byte[] xlsx=mvc.perform(get("/payments/admin/report.xlsx"+range).header("Authorization","Bearer staff"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))){
+            org.junit.jupiter.api.Assertions.assertTrue(book.getSheetAt(0).getLastRowNum()>=5);
+        }
+        byte[] pdf=mvc.perform(get("/payments/admin/report.pdf"+range).header("Authorization","Bearer staff"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        org.junit.jupiter.api.Assertions.assertTrue(pdfText(pdf).contains("Rapport financier"));
+    }
+
+    @Test
+    void guardsRetriesAndRoles() throws Exception {
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Africa/Tunis"));
+        when(decoder.decode("owner")).thenReturn(client(77));
+        when(booking.getBooking(59L)).thenReturn(new BookingDto(59L,77L,new BigDecimal("100.01"),"PENDING",today.plusDays(120)));
+        purchase(59,"CASH",4,1).andExpect(status().isCreated());
+        purchase(59,"CASH",4,1).andExpect(status().isConflict());
+        purchase(59,"CASH",4,2).andExpect(status().isCreated());
+        purchase(59,"CASH",4,3).andExpect(status().isCreated());
+        purchase(59,"CASH",4,4).andExpect(status().isCreated()).andExpect(jsonPath("$.amount").value(25.01));
+        mvc.perform(post("/payments/plans/59/cancel").header("Authorization","Bearer owner")).andExpect(status().isForbidden());
+        mvc.perform(post("/payments/plans/59/cancel").header("Authorization","Bearer staff")).andExpect(status().isOk());
+        mvc.perform(post("/payments/plans/59/cancel").header("Authorization","Bearer staff")).andExpect(status().isConflict());
+        when(booking.getBooking(60L)).thenReturn(new BookingDto(60L,9L,BigDecimal.TEN,"PENDING",today.plusDays(15)));
+        purchase(60,"CASH",1,1).andExpect(status().isNotFound());
+        mvc.perform(get("/payments/admin/dashboard?from="+today+"&to="+today).header("Authorization","Bearer owner"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void refundThresholds(){
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{100,75,75,50,50,0},
+            java.util.stream.IntStream.of(31,30,15,14,7,6).map(tn.esprit.mrgarita.payment.finance.Checkout::percent).toArray());
+    }
+    @Test
+    void invalidPlansAndUnavailableStripe() throws Exception {
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Africa/Tunis"));
+        when(booking.getBooking(65L)).thenReturn(new BookingDto(65L,7L,BigDecimal.TEN,"PENDING",today.plusDays(15)));
+        purchase(65,"CASH",2,1).andExpect(status().isConflict());
+        purchase(65,"STRIPE_TEST",1,1).andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/payments/plans/65").header("Authorization","Bearer owner")).andExpect(status().isNotFound());
+        mvc.perform(get("/payments/convert?amount=900&currency=USD").header("Authorization","Bearer owner"))
+                .andExpect(jsonPath("$.converted").value(288.0));
+    }
+    @MockitoBean org.springframework.mail.javamail.JavaMailSender sender;
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void invoiceMailUsesVerifiedEmailAndIsNotRepeated() throws Exception {
+        when(decoder.decode("owner")).thenReturn(Jwt.withTokenValue("verified").header("alg","RS256")
+                .claim("azp","margarita-app").claim("typ","Bearer").claim("userId",101L)
+                .claim("email_verified",true).claim("email","sarra@example.invalid")
+                .expiresAt(Instant.now().plusSeconds(300)).build());
+        when(booking.getBooking(101L)).thenReturn(new BookingDto(101L,101L,BigDecimal.TEN,"PENDING"));
+        var message=new jakarta.mail.internet.MimeMessage((jakarta.mail.Session)null);
+        when(sender.createMimeMessage()).thenReturn(message);
+        purchase(101,"CASH",1,1).andExpect(status().isCreated());
+        delivery.process();
+        delivery.process();
+        verify(sender,times(1)).send(message);
+        org.junit.jupiter.api.Assertions.assertEquals("sarra@example.invalid",message.getAllRecipients()[0].toString());
+        var parts=(jakarta.mail.Multipart)message.getContent();
+        org.junit.jupiter.api.Assertions.assertEquals("facture.pdf",parts.getBodyPart(1).getFileName());
     }
 }

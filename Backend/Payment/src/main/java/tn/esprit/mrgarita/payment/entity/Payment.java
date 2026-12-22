@@ -38,6 +38,11 @@ public class Payment {
     private String transactionRef;
 
     private String failureReason;
+    private Integer installmentNumber;
+    private Integer installments;
+    private String currency;
+    private BigDecimal convertedAmount;
+    private BigDecimal refundAmount;
 
     private Instant refundedAt;
 

@@ -1,39 +1,73 @@
 package tn.esprit.mrgarita.payment.controller;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.mrgarita.payment.dto.PaymentRequest;
-import tn.esprit.mrgarita.payment.dto.PaymentResponse;
+import tn.esprit.mrgarita.payment.dto.*;
 import tn.esprit.mrgarita.payment.entity.PaymentStatus;
 import tn.esprit.mrgarita.payment.service.PaymentService;
+import tn.esprit.mrgarita.payment.exception.ApiException;
+import tn.esprit.mrgarita.payment.finance.*;
+import java.math.BigDecimal;
+import java.util.Map;
 
-/** Through the gateway: /payment/payments (service id in lowercase). */
 @RestController
 @RequestMapping("/payments")
 @RequiredArgsConstructor
 public class PaymentController {
-
     private final PaymentService service;
+    private final Checkout checkout;
+    private final PaymentIdentity identity;
+    private final HttpServletRequest request;
 
-    /** 201 when paid, 402 when the payment is declined. */
+    private String authorization(){return request.getHeader("Authorization");}
+    private long owner(){return identity.owner(authorization());}
+
     @PostMapping
-    public ResponseEntity<PaymentResponse> pay(@Valid @RequestBody PaymentRequest request) {
-        PaymentResponse response = service.pay(request);
-        HttpStatus status = response.status() == PaymentStatus.FAILED
-                ? HttpStatus.PAYMENT_REQUIRED : HttpStatus.CREATED;
-        return ResponseEntity.status(status).body(response);
+    public ResponseEntity<PaymentResponse> pay(@Valid @RequestBody PaymentRequest payment) {
+        var token=identity.token(authorization());
+        String email=Boolean.TRUE.equals(token.getClaimAsBoolean("email_verified"))?token.getClaimAsString("email"):null;
+        var response=checkout.pay(payment,identity.owner(token),email);
+        return ResponseEntity.status(response.status()==PaymentStatus.FAILED?402:201).body(response);
     }
 
     @GetMapping("/{id}")
     public PaymentResponse get(@PathVariable Long id) {
-        return service.getPayment(id);
+        long owner=owner();
+        var response=service.getPayment(id);
+        if(response.userId()!=owner)throw new ApiException(HttpStatus.NOT_FOUND,"Unknown payment");
+        return response;
+    }
+
+    @GetMapping("/plans/{booking}")
+    public Schedule.Summary plan(@PathVariable long booking){return checkout.summary(booking,owner());}
+
+    @GetMapping("/wallet")
+    public Map<String,BigDecimal> wallet(){return Map.of("balanceTnd",checkout.balance(owner()));}
+
+    @GetMapping("/notifications")
+    public java.util.List<Notice.Item> messages(){return checkout.messages(owner());}
+
+    @GetMapping("/convert")
+    public Map<String,Object> convert(@RequestParam BigDecimal amount,@RequestParam String currency){
+        owner();
+        return Map.of("converted",Rates.convert(amount,currency),"currency",currency,"demoRates",Rates.DEMO);
+    }
+
+    @GetMapping("/plans/{booking}/refund")
+    public Checkout.Refund preview(@PathVariable long booking){return checkout.preview(booking,owner());}
+
+    @PostMapping("/plans/{booking}/cancel")
+    public Checkout.Refund cancel(@PathVariable long booking){
+        identity.staff(authorization());
+        return checkout.cancel(booking);
     }
 
     @PostMapping("/{id}/refund")
-    public PaymentResponse refund(@PathVariable Long id) {
-        return service.refund(id);
+    public PaymentResponse refund(@PathVariable long id){
+        identity.staff(authorization());
+        return checkout.refundByPayment(id);
     }
 }

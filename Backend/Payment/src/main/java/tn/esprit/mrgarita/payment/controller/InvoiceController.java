@@ -22,6 +22,15 @@ public class InvoiceController {
 
     private final PaymentIdentity identity;
 
+    @GetMapping("/{id}/verify/{number}")
+    public InvoiceResponse verify(@PathVariable Long id,@PathVariable String number,
+            @RequestHeader(value="Authorization",required=false) String header){
+        InvoiceResponse invoice=get(id,header);
+        if(!number.equals(invoice.invoiceNumber()))throw new tn.esprit.mrgarita.payment.exception.ApiException(
+                HttpStatus.NOT_FOUND,"Unknown invoice");
+        return invoice;
+    }
+
     @GetMapping("/{id}")
     public InvoiceResponse get(@PathVariable Long id,
             @RequestHeader(value = "Authorization", required = false) String header) {
