@@ -1,0 +1,4 @@
+.demo/
+.env*
+playwright-report/
+test-results/

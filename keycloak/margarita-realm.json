@@ -23,6 +23,19 @@
   "clients": [
     {
       "clientId": "margarita-app",
+      "protocolMappers": [{
+        "name": "booking-user-id",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-usermodel-attribute-mapper",
+        "config": {
+          "user.attribute": "userId",
+          "claim.name": "userId",
+          "jsonType.label": "long",
+          "access.token.claim": "true",
+          "id.token.claim": "false",
+          "userinfo.token.claim": "false"
+        }
+      }],
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
