@@ -1,0 +1,14 @@
+.main {
+  gap: 0.75rem;
+}
+
+.stub {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 0.625rem;
+
+  .price {
+    font-size: var(--text-xl);
+  }
+}

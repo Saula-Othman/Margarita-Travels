@@ -1,0 +1,100 @@
+<div class="container page">
+  <div class="page-head">
+    <div>
+      <h1>{{ heading() }}</h1>
+      <p aria-live="polite">
+        @if (offers(); as list) {
+          {{ list.length }} {{ list.length === 1 ? 'result' : 'results' }}. Prices are for one
+          person.
+        } @else {
+          Loading offers…
+        }
+      </p>
+    </div>
+    <div class="row">
+      <button
+        type="button"
+        class="btn btn-line toggle"
+        [attr.aria-expanded]="filtersOpen()"
+        (click)="filtersOpen.set(!filtersOpen())"
+      >
+        <app-icon name="sliders-horizontal" />Filters
+      </button>
+      <label class="row sort">
+        <span class="small muted">Sort by</span>
+        <select class="input" (change)="setSort($event)">
+          <option value="recent">Newest</option>
+          <option value="cheap">Lowest price</option>
+          <option value="expensive">Highest price</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="layout">
+    <form
+      class="filters form"
+      [class.open]="filtersOpen()"
+      [formGroup]="form"
+      (ngSubmit)="filtersOpen.set(false)"
+      aria-label="Filters"
+    >
+      <div class="field">
+        <label for="q">Words in the title</label>
+        <input
+          id="q"
+          class="input"
+          type="search"
+          formControlName="q"
+          placeholder="beach, flight, guide"
+        />
+      </div>
+      <div class="field">
+        <label for="type">Type</label>
+        <select id="type" class="input" formControlName="type">
+          <option value="">All types</option>
+          @for (t of types; track t.value) {
+            <option [value]="t.value">{{ t.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="destination">Destination</label>
+        <select id="destination" class="input" formControlName="destinationId">
+          <option value="">Anywhere</option>
+          @for (d of destinations(); track d.id) {
+            <option [value]="d.id">{{ d.city }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="max">Highest price (TND)</label>
+        <input id="max" class="input" type="number" min="0" step="50" formControlName="maxPrice" />
+      </div>
+      <label class="check"
+        ><input type="checkbox" formControlName="available" />Hide sold out offers</label
+      >
+      <button type="button" class="btn-link" (click)="clear()">Clear filters</button>
+    </form>
+
+    <div>
+      @if (visible(); as list) {
+        @if (list.length) {
+          <div class="cards">
+            @for (offer of list; track offer.id) {
+              <app-offer-card [offer]="offer" />
+            }
+          </div>
+          <app-pagination [total]="offers()!.length" [pageSize]="pageSize" [(page)]="page" />
+        } @else {
+          <app-empty
+            heading="No offer matches these filters"
+            text="Try a higher price or another destination."
+          >
+            <button type="button" class="btn" (click)="clear()">Clear filters</button>
+          </app-empty>
+        }
+      }
+    </div>
+  </div>
+</div>

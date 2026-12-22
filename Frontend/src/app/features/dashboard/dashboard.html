@@ -1,0 +1,89 @@
+<div class="page-head">
+  <div>
+    <h1>Today</h1>
+    <p>{{ summary() }}</p>
+  </div>
+  <p class="received">
+    <span class="muted">Payments received</span> <span class="price">{{ received() | tnd }}</span>
+  </p>
+</div>
+
+<div class="grid">
+  <section class="panel">
+    <div class="row between head">
+      <h2>Claims to answer</h2>
+      <a routerLink="/admin/claims">All claims</a>
+    </div>
+    <ul class="lines">
+      @for (t of openTickets(); track t.id) {
+        <li>
+          <span
+            ><a [routerLink]="['/admin/claims', t.id]">{{ t.subject }}</a
+            ><span class="muted">{{ t.userId | userName }}</span></span
+          >
+          <app-badge [status]="t.status" />
+        </li>
+      } @empty {
+        <li class="muted">Every claim has an answer.</li>
+      }
+    </ul>
+  </section>
+
+  <section class="panel">
+    <div class="row between head">
+      <h2>Offers almost full</h2>
+      <a routerLink="/admin/offers">All offers</a>
+    </div>
+    <ul class="lines">
+      @for (o of lowSeats(); track o.id) {
+        <li>
+          <span
+            ><a [routerLink]="['/offers', o.id]">{{ o.title }}</a
+            ><span class="muted">{{ o.destination.city }}</span></span
+          >
+          <app-seats-left [seats]="o.availableSeats" />
+        </li>
+      } @empty {
+        <li class="muted">Every offer has more than 5 seats.</li>
+      }
+    </ul>
+  </section>
+
+  <section class="panel">
+    <div class="row between head">
+      <h2>Next departures</h2>
+      <a routerLink="/admin/transport">All transport</a>
+    </div>
+    <ul class="lines">
+      @for (t of nextTrips(); track t.id) {
+        <li>
+          <span
+            ><strong>{{ t.departureDestination.city }} to {{ t.arrivalDestination.city }}</strong
+            ><span class="muted">{{ t.company }}</span></span
+          >
+          <span class="when">{{ t.departureTime | date: 'd MMM, HH:mm' }}</span>
+        </li>
+      } @empty {
+        <li class="muted">No departure planned.</li>
+      }
+    </ul>
+  </section>
+
+  <section class="panel">
+    <div class="head"><h2>Free seats by destination</h2></div>
+    <table class="bars">
+      <caption class="sr-only">
+        Free seats in the offers of each destination
+      </caption>
+      <tbody>
+        @for (s of seats(); track s.city) {
+          <tr>
+            <th scope="row">{{ s.city }}</th>
+            <td class="track"><span [style.width.%]="s.width"></span></td>
+            <td class="value">{{ s.seats }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</div>

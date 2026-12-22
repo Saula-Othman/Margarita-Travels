@@ -1,0 +1,32 @@
+<div class="container page">
+  <div class="layout">
+    <section class="balance">
+      <h1>You have {{ account()?.points ?? 0 | number }} points</h1>
+      <p>
+        You earn one point for every 10 TND you pay. They are added when the payment is confirmed.
+      </p>
+      <a routerLink="/offers" class="btn">Find an offer</a>
+    </section>
+
+    <section class="panel stack">
+      <h2>Check a promo code</h2>
+      <form class="row" (submit)="check($event, code.value)">
+        <label for="code" class="sr-only">Promo code</label>
+        <input id="code" #code class="input code" placeholder="SEA10" autocomplete="off" />
+        <button type="submit" class="btn btn-line">Check the code</button>
+      </form>
+      <div aria-live="polite">
+        @if (promo(); as p) {
+          <p class="good with-icon">
+            <app-icon name="circle-check" />{{ p.discountPct }}% off until
+            {{ p.expiresAt | date: 'd MMMM y' }}
+          </p>
+        }
+        @if (error()) {
+          <p class="error">{{ error() }}</p>
+        }
+      </div>
+      <p class="muted small">Use your code on the payment page.</p>
+    </section>
+  </div>
+</div>

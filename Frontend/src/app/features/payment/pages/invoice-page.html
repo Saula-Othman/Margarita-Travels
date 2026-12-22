@@ -1,0 +1,75 @@
+<div class="container page">
+  @if (data(); as d) {
+    <div class="row between tools">
+      <a routerLink="/bookings" class="with-icon"
+        ><app-icon name="arrow-left" [size]="18" />My bookings</a
+      >
+      <button type="button" class="btn btn-line" (click)="print()">
+        <app-icon name="receipt" />Print or save as PDF
+      </button>
+    </div>
+
+    <article class="panel invoice stack-lg">
+      <div class="row between">
+        <app-logo />
+        <app-badge [status]="d.invoice.payment.status" />
+      </div>
+      <div>
+        <h1>Invoice {{ d.invoice.id }}</h1>
+        <p class="muted">{{ d.invoice.issuedAt | date: 'd MMMM y' }}</p>
+      </div>
+      <dl class="facts">
+        <div>
+          <dt>Client</dt>
+          <dd>{{ d.invoice.payment.userId | userName }}</dd>
+        </div>
+        <div>
+          <dt>Booking</dt>
+          <dd>{{ d.booking.id }}</dd>
+        </div>
+        <div>
+          <dt>Paid by</dt>
+          <dd>{{ d.method }}</dd>
+        </div>
+      </dl>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Offer</th>
+              <th class="num">Travelers</th>
+              <th class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="wrap">{{ d.offer?.title ?? 'Offer ' + d.booking.offerId }}</td>
+              <td class="num">{{ d.booking.travelers.length }}</td>
+              <td class="num">{{ d.booking.totalPrice | tnd }}</td>
+            </tr>
+            @if (d.invoice.payment.amount < d.booking.totalPrice) {
+              <tr>
+                <td colspan="2">Promo code</td>
+                <td class="num">−{{ d.booking.totalPrice - d.invoice.payment.amount | tnd }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <dl class="facts">
+        <div class="total">
+          <dt>Total paid</dt>
+          <dd class="price">{{ d.invoice.payment.amount | tnd }}</dd>
+        </div>
+      </dl>
+    </article>
+  } @else if (data() === null) {
+    <app-empty
+      icon="receipt"
+      heading="This invoice does not exist"
+      text="Open it from My bookings."
+    >
+      <a routerLink="/bookings" class="btn">See my bookings</a>
+    </app-empty>
+  }
+</div>

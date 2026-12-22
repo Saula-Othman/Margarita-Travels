@@ -1,0 +1,67 @@
+<div class="container page">
+  <div class="panel panel-flush box">
+    <div class="side">
+      <h1>Sign in</h1>
+      @if (code()) {
+        <p class="with-icon good">
+          <app-icon name="circle-check" />Your account is ready. Sign in to start.
+        </p>
+      }
+
+      <form class="form" [formGroup]="form" (ngSubmit)="signIn()">
+        <div class="field">
+          <label for="username">Username or email</label>
+          <input
+            id="username"
+            class="input"
+            formControlName="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+          @if (form.controls.username.touched && form.controls.username.invalid) {
+            <span class="error">Write your username.</span>
+          }
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password">
+            <input
+              id="password"
+              class="input"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+            />
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.aria-label]="showPassword() ? 'Hide the password' : 'Show the password'"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
+            </button>
+          </div>
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <span class="error">Write your password.</span>
+          }
+        </div>
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+        <button type="submit" class="btn btn-block" [disabled]="sending()">
+          {{ sending() ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </form>
+
+      <p>No account yet? <a [href]="registerUrl">Create an account</a></p>
+
+      @if (testing) {
+        <p class="small muted test">
+          Test accounts: client1, agent1 and admin1. The password is the same as the username.
+        </p>
+      }
+    </div>
+    <div class="art"><app-scene city="Djerba" /></div>
+  </div>
+</div>

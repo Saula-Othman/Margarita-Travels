@@ -1,128 +1,310 @@
 # Margarita Agency
 
-Travel booking platform built with a microservices architecture.
-Module AWD, ESPRIT, academic year 2026/2027. Team: Margarita (class 4SSA9).
+Travel booking platform built with microservices: flights, hotels and tours from Tunisia.
 
-## Team
+Module AWD, ESPRIT, academic year 2026/2027. Team **Margarita**, class 4SSA9.
 
-| Member | Microservice |
+**Contents:** [Subject](#1-subject) · [Team](#2-team-and-modules) · [Architecture](#3-architecture) · [Communication](#4-communication-between-services) · [Security](#5-security) · [Repository](#6-repository) · [Run](#7-run) · [Frontend](#8-frontend) · [Problems](#9-common-problems) · [Git](#10-git-workflow) · [State](#11-state-of-the-project)
+
+## 1. Subject
+
+To plan a trip, a client often compares several sites, pays on another one and has nobody to talk to when something goes wrong. Margarita Agency puts everything in one place.
+
+| Actor | Can do |
 |---|---|
-| Othman Saula | M1 Catalog (`Cataloge`) |
-| Aziz Ben Rebai | M2 Booking |
-| Omaima Akari | M3 Payment |
-| Mohamed Hadrich | M4 Reviews |
-| Bilel Nagati | M5 Reclamation |
-| Mohamed Salah Boughzela | M6 Loyalty & Promotions |
+| **Visitor** | Search offers and transport, read reviews |
+| **Client** | Book, pay, cancel, review a finished trip, make a claim, earn points |
+| **Agent** | Manage offers, destinations and transport, refund, answer claims |
+| **Admin** | Everything an agent does, plus users and promo codes |
 
-The `User` service is developed by the whole team.
+## 2. Team and modules
 
-## Subject
-
-Margarita Agency gathers flight, hotel and tour offers in one platform. Clients search an offer, book and pay online, then leave reviews, open claims and earn loyalty points. Agents manage offers and claims. Admins manage users and promo codes.
-
-## Architecture
-
-- **Client:** Angular, calls only the API Gateway.
-- **API Gateway** (8080): dynamic routing through Eureka, JWT security.
-- **Eureka Server** (8761): service discovery.
-- **Config Server** (8888): centralized configuration (`Backend/config-server/src/main/resources/config-repo`).
-- **Microservices** (Spring Boot 4.1.3, Java 17): one project and one MySQL database per service. Services reference each other by ID only.
-- **Keycloak** (8180): authentication, realm `margarita`, roles CLIENT / AGENT / ADMIN. The gateway validates the JWT tokens.
-- **Communication:** REST (OpenFeign) for synchronous calls, RabbitMQ for events.
-- **Docker:** `docker-compose.yml` runs one MySQL server per microservice (ports 3307 to 3313), RabbitMQ, phpMyAdmin and Keycloak.
-
-| Service | Port | Database |
+| Module | Member | Responsibility |
 |---|---|---|
-| api-gateway | 8080 | none |
-| User | 8081 | user_db (MySQL port 3307) |
-| Cataloge | 8082 | cataloge_db (MySQL port 3308) |
-| Booking | 8083 | booking_db (MySQL port 3309) |
-| Payment | 8084 | payment_db (MySQL port 3310) |
-| Reviews | 8085 | reviews_db (MySQL port 3311) |
-| Reclamation | 8086 | reclamation_db (MySQL port 3312) |
-| Loyalty-Promotions | 8087 | loyalty_db (MySQL port 3313) |
-| eureka-server | 8761 | none |
-| config-server | 8888 | none |
+| M1 [Cataloge](Backend/Cataloge/README.md) | Othman Saula | Destinations, offers, transport, seats |
+| M2 Booking | Aziz Ben Rebai | Bookings and travelers |
+| M3 Payment | Omaima Akari | Payments, refunds, invoices |
+| M4 Reviews | Mohamed Hadrich | Ratings and comments |
+| M5 Reclamation | Bilel Nagati | Claims and messages |
+| M6 Loyalty & Promotions | Mohamed Salah Boughzela | Points and promo codes |
+| User | The whole team | User profile (accounts are in Keycloak) |
 
-## Repository structure
+## 3. Architecture
+
+```mermaid
+flowchart TB
+    Browser["Angular frontend<br/>4200"]
+    Keycloak["Keycloak<br/>8180"]
+    Gateway["API Gateway<br/>8080"]
+
+    Browser -->|"sign-in"| Keycloak
+    Browser -->|"REST + token"| Gateway
+    Gateway -.->|"checks the token"| Keycloak
+
+    subgraph Services["Microservices (Spring Boot)"]
+        direction LR
+        User["User<br/>8081"]
+        Cataloge["Cataloge<br/>8082"]
+        Booking["Booking<br/>8083"]
+        Payment["Payment<br/>8084"]
+        Reviews["Reviews<br/>8085"]
+        Reclamation["Reclamation<br/>8086"]
+        Loyalty["Loyalty<br/>8087"]
+    end
+
+    Gateway --> Services
+
+    subgraph Infra["Infrastructure"]
+        direction LR
+        Eureka["Eureka<br/>8761"]
+        Config["Config Server<br/>8888"]
+        Rabbit[("RabbitMQ<br/>5672")]
+    end
+
+    Services -->|"register, find each other"| Eureka
+    Services -->|"read settings"| Config
+    Services <-->|"events"| Rabbit
+
+    subgraph Databases["Docker: one MySQL server for each service"]
+        direction LR
+        D1[("user_db<br/>3307")]
+        D2[("cataloge_db<br/>3308")]
+        D3[("booking_db<br/>3309")]
+        D4[("payment_db<br/>3310")]
+        D5[("reviews_db<br/>3311")]
+        D6[("reclamation_db<br/>3312")]
+        D7[("loyalty_db<br/>3313")]
+    end
+
+    User --> D1
+    Cataloge --> D2
+    Booking --> D3
+    Payment --> D4
+    Reviews --> D5
+    Reclamation --> D6
+    Loyalty --> D7
+```
+
+| Part | Role |
+|---|---|
+| **Angular** | The site and the back office. It calls only the gateway, and Keycloak for the sign-in |
+| **API Gateway** | The only entrance. It checks the token and sends each request to the right service |
+| **Eureka** | The list of the services that are running. They find each other by name, not by address |
+| **Config Server** | The settings of all the services in one place: `config-repo/application.yml` is shared, and each service has its own `.yml` |
+| **Keycloak** | Accounts, passwords and roles |
+| **RabbitMQ** | Carries the events between services |
+| **MySQL** | One separate server for each service. No service reads the database of another one |
+| **Docker** | Runs MySQL, RabbitMQ, Keycloak and phpMyAdmin |
+
+**Tools:** Java 17, Spring Boot 4.1.3, Spring Cloud 2025.1.4, Maven, Angular 21, MySQL 8, RabbitMQ 3, Keycloak 26, Docker Compose.
+
+## 4. Communication between services
+
+A service never uses a foreign key to another service. It keeps only the ID (`userId`, `offerId`, `bookingId`).
+
+| From | To | Type | Why |
+|---|---|---|---|
+| Booking | Cataloge | OpenFeign | Check and reserve the seats |
+| Payment | Booking | OpenFeign | Get the amount |
+| Reclamation | Booking | OpenFeign | Check that the booking exists |
+| Booking | Reviews | RabbitMQ, `booking.completed` | The client can now write a review |
+| Payment | Loyalty | RabbitMQ, `payment.done` | Add the points |
+| Cataloge | who needs it | RabbitMQ, `offer.updated` | An offer or its seats changed |
+
+- **OpenFeign (synchronous):** the caller needs the answer now, and waits for it.
+- **RabbitMQ (asynchronous):** the others react later, and the sender does not wait.
+
+All the addresses, answers and events are in [Documentation/API-Contracts.md](Documentation/API-Contracts.md).
+
+## 5. Security
+
+1. The user signs in on the site. Keycloak checks the password and gives a token with the role.
+2. The frontend opens the right panel: client, agent or admin.
+3. The gateway checks the token and the role of each request.
+
+| Through the gateway | Who |
+|---|---|
+| `GET /cataloge/offers/**`, `GET /reviews/offers/**` | Everyone |
+| `POST`, `PUT`, `DELETE /cataloge/**` | AGENT, ADMIN |
+| `/user/users/me` | Any signed-in user |
+| `GET /user/users/{userId}` | AGENT, ADMIN |
+| `GET /user/users`, `POST /loyalty-promotions/promos` | ADMIN |
+| Everything else | Any signed-in user |
+
+**Test accounts** (only for development)
+
+| Username | Password | Role |
+|---|---|---|
+| `client1` | `client1` | CLIENT |
+| `agent1` | `agent1` | AGENT |
+| `admin1` | `admin1` | ADMIN |
+
+A new account is always a client. To make an agent: http://localhost:8180, realm `margarita`, Users, choose the user, Role mapping, then add `AGENT`.
+
+## 6. Repository
 
 ```
-Backend/          one Spring Boot project per service (+ eureka, config, gateway)
-Frontend/         Angular application
+Backend/
+  Eureka_Server/  config-server/  api-gateway/
+  User/  Cataloge/  Booking/  Payment/  Reviews/  Reclamation/  Loyalty-Promotions/
+Frontend/                 Angular app: client site and back office
 Documentation/
-  Presentation/   slides
-  Diagrams/       class and architecture diagrams
-docker-compose.yml
-keycloak/         realm import file (roles and test users)
+  API-Contracts.md        addresses, answers and events of every service
+  Diagrams/               class diagram
+  Presentation/           slides
+keycloak/                 realm file: roles, test accounts
+docker-compose.yml        MySQL, RabbitMQ, Keycloak, phpMyAdmin
 ```
 
-## Run
+## 7. Run
 
-### Prerequisites
+**You need:** Docker Desktop, JDK 17, IntelliJ IDEA (or Maven), and Node.js 20.19, 22.12, or 24 and newer for the frontend.
 
-- Docker Desktop (running), JDK 17, IntelliJ IDEA (or Maven).
-- Stop WAMP/XAMPP MySQL if it blocks a port (the project does not use port 3306).
+### Step 1: Docker
 
-### Step 1: start the infrastructure
-
-From the repo root:
+From the root of the repo:
 
 ```
 docker compose up -d
 docker compose ps
 ```
 
-All containers must be `running` (7 MySQL, RabbitMQ, phpMyAdmin, Keycloak).
+10 containers must be running: 7 MySQL, RabbitMQ, phpMyAdmin and Keycloak.
 
-### Step 2: start the Spring Boot apps, in this order
+### Step 2: backend, in this order
 
-1. `Eureka_Server` (wait until http://localhost:8761 opens)
-2. `config-server` (the other apps read their settings from it and will not start without it)
-3. The 7 services: User, Cataloge, Booking, Payment, Reviews, Reclamation, Loyalty-Promotions
-4. `api-gateway` (last)
+1. `Eureka_Server`: wait until http://localhost:8761 opens
+2. `config-server`: the others do not start without it
+3. The services you need, for example `User` and `Cataloge`
+4. `api-gateway`
 
-In IntelliJ: open the main class of each project and click Run. Or from a terminal: `cd Backend/<project>` then `mvn spring-boot:run`.
+In IntelliJ, run the main class of each project. Or in a terminal: `cd Backend/Cataloge`, then `mvn spring-boot:run`. There is no `mvnw` in the repo.
 
-`mvnw` is not committed, so install Maven or use IntelliJ.
+### Step 3: frontend
 
-### Step 3: check that everything works
+```
+cd Frontend
+npm install
+npm start
+```
 
-| What | URL | Login |
+Open http://localhost:4200.
+
+### Step 4: check
+
+| What | Address | Login |
 |---|---|---|
-| Eureka (registered services) | http://localhost:8761 | none |
-| phpMyAdmin (7 databases) | http://localhost:8090 | automatic |
+| Site | http://localhost:4200 | test accounts above |
+| API Gateway | http://localhost:8080/cataloge/offers | none for this address |
+| Eureka | http://localhost:8761 | none |
+| Swagger of Cataloge | http://localhost:8082/swagger-ui.html | none |
+| Swagger of User | http://localhost:8081/swagger-ui.html | token |
+| phpMyAdmin | http://localhost:8090 | automatic |
 | RabbitMQ | http://localhost:15672 | guest / guest |
-| Keycloak admin | http://localhost:8180 | admin / admin |
-| API Gateway | http://localhost:8080 | JWT token |
+| Keycloak | http://localhost:8180 | admin / admin |
 
-Eureka must show 9 apps `UP`.
+With everything started, Eureka shows 9 applications `UP`.
 
-### Get a test token (Keycloak)
+### Call the API with Postman
+
+1. Get a token:
+
+   ```
+   POST http://localhost:8180/realms/margarita/protocol/openid-connect/token
+   Body, x-www-form-urlencoded:
+     grant_type = password
+     client_id  = margarita-app
+     username   = agent1
+     password   = agent1
+   ```
+
+2. Copy `access_token` and send it with each request: `Authorization: Bearer <token>`. It is valid for 5 minutes.
+3. Try `GET http://localhost:8080/user/users/me`.
+
+### Tests
+
+| Where | Command |
+|---|---|
+| A service | `mvn test` in its folder. Docker is not needed |
+| Frontend | `npm test` in `Frontend` |
+
+### Stop
+
+- `docker compose stop` stops the containers and keeps the data.
+- `docker compose down -v` deletes the databases too.
+
+| Service | Port | Database | MySQL port |
+|---|---|---|---|
+| api-gateway | 8080 | none | |
+| User | 8081 | `user_db` | 3307 |
+| Cataloge | 8082 | `cataloge_db` | 3308 |
+| Booking | 8083 | `booking_db` | 3309 |
+| Payment | 8084 | `payment_db` | 3310 |
+| Reviews | 8085 | `reviews_db` | 3311 |
+| Reclamation | 8086 | `reclamation_db` | 3312 |
+| Loyalty-Promotions | 8087 | `loyalty_db` | 3313 |
+| Eureka_Server | 8761 | none | |
+| config-server | 8888 | none | |
+
+MySQL login: `root` / `root`.
+
+## 8. Frontend
+
+One Angular app for the whole team, with two parts:
+
+| Part | Pages | Who |
+|---|---|---|
+| **Client site** | Home, offers, transport, booking, payment, invoice, reviews, points, claims, profile | Visitors and clients |
+| **Back office** (`/admin`) | Dashboard, offers, destinations, transport, payments, reviews, claims | Agents and admins |
+| | Promo codes, users | Admins |
+
+- Each module has its own folder in `Frontend/src/app/features`.
+- http://localhost:4200/ui-kit shows the shared parts: buttons, forms, popups, icons, colors.
+- **Today, only the sign-in is real (Keycloak).** The pages use sample data, and a refresh resets it.
+
+The guide for the team is in [Frontend/README.md](Frontend/README.md): where to work, design rules, and how to connect a page to its API.
+
+## 9. Common problems
+
+| Problem | Solution |
+|---|---|
+| A service does not start: "Unable to load config data" | Start `config-server` first |
+| "Communications link failure" | MySQL is off: `docker compose up -d` |
+| Port already in use | `netstat -ano \| findstr :8082` shows the program that uses it |
+| "Container name already in use" | `docker rm -f <name>`, then `docker compose up -d` |
+| "The sign-in server does not answer" | Keycloak is off or still starting: `docker compose up -d keycloak`, then wait 30 seconds |
+| A change in `keycloak/margarita-realm.json` does nothing | The file is read only once. Run `docker compose up -d --force-recreate keycloak`. It deletes the accounts created by hand |
+| XAMPP or WAMP | They are not needed. The project does not use port 3306 |
+
+## 10. Git workflow
+
+- `main` is the stable version. Nobody pushes directly to it.
+- One branch for each task: `feature/<service>-<task>`, for example `feature/booking-cancel`.
+- When it works, open a Pull Request on GitHub. A teammate reads it, then it is merged into `main`.
+- Each member changes only the folders of their module: `Backend/<service>` and `Frontend/src/app/features/<module>`.
+- Tell the team before you change something shared: `docker-compose.yml`, `config-repo`, the gateway, `keycloak`, or the shared parts of the frontend.
+- Commit message: `feat(cataloge): add transport search`. Also `fix`, `docs` and `test`.
 
 ```
-POST http://localhost:8180/realms/margarita/protocol/openid-connect/token
-Body (x-www-form-urlencoded):
-  grant_type=password
-  client_id=margarita-app
-  username=client1      (or agent1 / admin1, the password is the same as the username)
-  password=client1
+git switch main
+git pull
+git switch -c feature/booking-cancel
+git add Backend/Booking
+git commit -m "feat(booking): cancel a booking"
+git push -u origin feature/booking-cancel
 ```
 
-Send the `access_token` in the header `Authorization: Bearer <token>` on every call to the gateway.
+## 11. State of the project
 
-### Stop and restart
+On 22 December 2026:
 
-- Stop the apps from IntelliJ, then `docker compose stop`. Data is kept.
-- `docker compose down -v` deletes the databases (full reset).
+| Part | State |
+|---|---|
+| Docker, Eureka, Config Server, Gateway, Keycloak | Done |
+| Cataloge, User | Written and tested, on the branch `Catalog` |
+| Booking | On the branch `feature/booking` |
+| Loyalty & Promotions | On the branch `feature/loyalty-promotions-scaffold` |
+| Payment, Reviews, Reclamation | Project created, code to write |
+| Frontend | All the pages, with sample data and a real sign-in |
 
-### Common problems
-
-- **Port already in use:** another program uses the port. Check with `netstat -ano | findstr :<port>`.
-- **Container name already in use:** `docker rm -f <name>` then `docker compose up -d`.
-- **A service does not start:** check that `config-server` is running and that Docker is up.
-
-## Git workflow
-
-- Branches: `main` (stable), `develop` (integration), `feature/<service>-<task>`.
-- Never push directly to `main` or `develop`. Open a Pull Request, reviewed by a teammate.
-- Each member edits only their own service folder.
+**Next:** merge the branches into `main`, connect the frontend to the gateway, and test one complete trip: offer, booking, payment, points, review.

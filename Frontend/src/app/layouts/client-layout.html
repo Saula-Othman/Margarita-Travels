@@ -1,0 +1,70 @@
+<a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to the page</a>
+
+<header>
+  <div class="container bar">
+    <a routerLink="/" class="home" aria-label="Margarita, home page"><app-logo /></a>
+
+    <nav id="site-menu" [class.open]="menuOpen()" aria-label="Main">
+      @for (link of links(); track link.path) {
+        <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{
+          link.label
+        }}</a>
+      }
+    </nav>
+
+    <div class="account">
+      @if (auth.user(); as user) {
+        @if (auth.isStaff()) {
+          <a routerLink="/admin" class="btn">{{ auth.panel().label }}</a>
+        }
+        <a routerLink="/profile" class="with-icon profile">
+          <app-icon name="user-round" /><span>{{ user.firstName }}</span>
+        </a>
+        <button type="button" class="icon-btn" aria-label="Sign out" (click)="signOut()">
+          <app-icon name="log-out" />
+        </button>
+      } @else {
+        <a routerLink="/sign-in" class="btn btn-line">Sign in</a>
+      }
+      <button
+        type="button"
+        class="icon-btn burger"
+        aria-controls="site-menu"
+        [attr.aria-expanded]="menuOpen()"
+        [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'"
+        (click)="menuOpen.set(!menuOpen())"
+      >
+        <app-icon [name]="menuOpen() ? 'x' : 'menu'" [size]="24" />
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" #main tabindex="-1">
+  <router-outlet />
+</main>
+
+<footer>
+  <div class="container columns">
+    <div class="about">
+      <app-logo />
+      <p>
+        Flights, hotels and tours from Tunisia. A student project of team Margarita, class 4SSA9,
+        ESPRIT.
+      </p>
+    </div>
+    <nav aria-label="Travel">
+      <h2>Travel</h2>
+      <a routerLink="/offers" [queryParams]="{ type: 'FLIGHT' }">Flights</a>
+      <a routerLink="/offers" [queryParams]="{ type: 'HOTEL' }">Hotels</a>
+      <a routerLink="/offers" [queryParams]="{ type: 'TOUR' }">Tours</a>
+      <a routerLink="/transport">Transport</a>
+    </nav>
+    <nav aria-label="Your trip">
+      <h2>Your trip</h2>
+      <a routerLink="/bookings">My bookings</a>
+      <a routerLink="/points">Points and promo codes</a>
+      <a routerLink="/claims">Make a claim</a>
+    </nav>
+  </div>
+</footer>

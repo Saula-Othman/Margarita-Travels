@@ -1,0 +1,45 @@
+<section id="reviews">
+  <div class="row between head">
+    <h2>Reviews</h2>
+    @if (reviews().length) {
+      <span class="row">
+        <app-stars [value]="average()" />
+        <strong>{{ average() | number: '1.1-1' }}</strong>
+        <span class="muted"
+          >from {{ reviews().length }} {{ reviews().length === 1 ? 'review' : 'reviews' }}</span
+        >
+      </span>
+    }
+  </div>
+
+  @if (canWrite()) {
+    <form class="panel form" (submit)="publish($event, comment.value)">
+      <h3>How was your trip?</h3>
+      <app-rating-input [(value)]="rating" />
+      <div class="field">
+        <label for="comment">Your comment</label>
+        <textarea id="comment" #comment class="input" maxlength="500"></textarea>
+      </div>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      <div><button type="submit" class="btn">Publish the review</button></div>
+    </form>
+  }
+
+  <ul class="list">
+    @for (r of reviews(); track r.id) {
+      <li>
+        <div class="row between">
+          <strong>{{ r.userId | userName }}</strong>
+          <app-stars [value]="r.rating" [size]="16" />
+        </div>
+        <p>{{ r.comment }}</p>
+      </li>
+    } @empty {
+      @if (!canWrite()) {
+        <li class="muted">No review yet. Travelers can write one after their trip.</li>
+      }
+    }
+  </ul>
+</section>

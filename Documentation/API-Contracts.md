@@ -5,7 +5,7 @@ Source: team presentation (slides 9 to 15). Event payloads and shared rules are 
 ## 1. Shared rules
 
 - **Access:** clients call only the API Gateway (`http://localhost:8080`). The gateway routes by service name from Eureka: `/<service-id in lowercase>/<path>`, for example `GET /cataloge/offers`. Inside a service, the path is the one listed below.
-- **Format:** JSON, UTF-8. Dates in ISO 8601 (`2026-11-20T21:00:00Z`). IDs are `Long`.
+- **Format:** JSON, UTF-8. Dates in ISO 8601 (`2026-11-20T21:00:00Z`). IDs are `Long`, except `userId`, which is a String (Keycloak ID).
 - **Entities vs DTOs:** controllers receive and return DTOs, never JPA entities.
 - **No foreign keys across services.** Services reference each other by ID only (`userId`, `offerId`, `bookingId`).
 - **Roles:** `CLIENT`, `AGENT`, `ADMIN`.
@@ -41,15 +41,18 @@ Source: team presentation (slides 9 to 15). Event payloads and shared rules are 
 
 ### User (port 8081, `user_db`) - built by the whole team
 
-Entity: `User(id, email, passwordHash, role)`
+Entity: `UserProfile(id, userId, email, firstName, lastName, phone, address, createdAt)`
+
+Registration, login, passwords and roles are handled by **Keycloak**, not by this service. New accounts get the role `CLIENT`. `userId` is the Keycloak ID (claim `sub` of the token, a String). It is the value every other service stores as `userId`.
 
 | Method | URI | Description | Responses |
 |---|---|---|---|
-| POST | /auth/register | Create an account | 201, 400, 409 |
-| POST | /auth/login | Returns access and refresh tokens | 200, 401 |
-| POST | /auth/refresh | New access token | 200, 401 |
+| GET | /users/me | My profile, created from the token on the first call | 200, 401 |
+| PUT | /users/me | Edit my profile, body `{firstName, lastName, phone, address}` | 200, 400, 401 |
+| GET | /users | List users (ADMIN) | 200, 401, 403 |
+| GET | /users/{userId} | One user (AGENT, ADMIN) | 200, 401, 403, 404 |
 
-Event published (optional): `user.registered`.
+This service checks the token itself. A service that calls it with Feign must forward the `Authorization` header. A user who has never called `/users/me` has no profile yet, so `/users/{userId}` returns 404.
 
 ### Cataloge (port 8082, `cataloge_db`) - Othman Saula
 
@@ -62,9 +65,14 @@ Entities: `Offer(id, title, type, price, availableSeats)`, `Destination(id, coun
 | POST | /offers | Create an offer (AGENT) | 201, 400, 401 |
 | PUT | /offers/{id} | Update an offer (AGENT) | 200, 400, 404 |
 | DELETE | /offers/{id} | Delete an offer (AGENT) | 204, 404 |
+| GET | /offers/{id}/availability?seats=n | Enough seats? Returns `{id, available, availableSeats, price}` | 200, 404 |
+| PATCH | /offers/{id}/reserve | Take seats, body `{"seats": n}` (called by Booking) | 200, 400, 404, 409 |
+| PATCH | /offers/{id}/release | Give seats back, body `{"seats": n}` (called by Booking on cancel) | 200, 400, 404 |
+
+`/destinations` (CRUD) and `/transportations` (CRUD, same `availability`, `reserve` and `release` endpoints) are also exposed. Every entity carries a `userId` (String, Keycloak id).
 
 Called by: Booking (REST) to check availability.
-Event published (optional): `offer.updated`.
+Event published: `offer.updated` on exchange `margarita.events` (topic, routing key `offer.updated`), JSON body `{eventId, action, offerId, title, type, price, availableSeats, destinationId, userId, occurredAt}`. `action` is `CREATED`, `UPDATED`, `DELETED` or `SEATS_CHANGED`. Sent after the database commit.
 
 ### Booking (port 8083, `booking_db`) - Aziz Ben Rebai
 
@@ -155,7 +163,7 @@ Synchronous is used when the caller needs the answer now. Asynchronous is used w
   "eventId": "uuid",
   "type": "booking.completed",
   "occurredAt": "2026-11-20T21:00:00Z",
-  "data": { "bookingId": 5, "userId": 2, "offerId": 12 }
+  "data": { "bookingId": 5, "userId": "11111111-1111-4111-8111-111111111111", "offerId": 12 }
 }
 ```
 
@@ -169,7 +177,6 @@ Synchronous is used when the caller needs the answer now. Asynchronous is used w
 | points.added | Loyalty-Promotions | - | userId, points |
 | review.created | Reviews | - | reviewId, offerId, rating |
 | ticket.opened / ticket.closed | Reclamation | - | ticketId, bookingId |
-| user.registered (optional) | User | - | userId, email |
 | offer.updated (optional) | Cataloge | - | offerId |
 
 Note: `payment.done` needs `userId` so Loyalty can credit points. Payment gets it from Booking, so Booking's response must include `userId`.
