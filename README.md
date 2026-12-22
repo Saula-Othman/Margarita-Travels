@@ -85,6 +85,10 @@ In IntelliJ: open the main class of each project and click Run. Or from a termin
 
 `mvnw` is not committed, so install Maven or use IntelliJ.
 
+### Frontend (Angular)
+
+It works with sample data for now and only needs Keycloak for the sign-in (`docker compose up -d keycloak`): `cd Frontend`, `npm install`, `npm start`, then open http://localhost:4200. Details in `Frontend/README.md`.
+
 ### Step 3: check that everything works
 
 | What | URL | Login |
@@ -119,6 +123,7 @@ Send the `access_token` in the header `Authorization: Bearer <token>` on every c
 
 - **Port already in use:** another program uses the port. Check with `netstat -ano | findstr :<port>`.
 - **Container name already in use:** `docker rm -f <name>` then `docker compose up -d`.
+- **Changes in `keycloak/margarita-realm.json` are ignored:** the file is only read when the realm is created. Run `docker compose up -d --force-recreate keycloak`. Accounts registered by hand are deleted, the test users come back.
 - **A service does not start:** check that `config-server` is running and that Docker is up.
 
 ## Git workflow
