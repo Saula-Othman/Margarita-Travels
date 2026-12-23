@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface BookingRepository extends JpaRepository<Booking, String> {
 
-    List<Booking> findByClientId(String clientId);
+    List<Booking> findByUserId(String userId);
 
     boolean existsByCancellationPolicyId(String cancellationPolicyId);
 }

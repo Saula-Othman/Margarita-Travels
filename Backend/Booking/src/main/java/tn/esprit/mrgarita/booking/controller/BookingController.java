@@ -20,7 +20,7 @@ import tn.esprit.mrgarita.booking.service.BookingService;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/bookings")
+@RequestMapping("/bookings")
 public class BookingController {
 
     private final BookingService bookingService;
@@ -41,8 +41,8 @@ public class BookingController {
     }
 
     @GetMapping
-    public List<BookingResponse> list(@RequestParam(required = false) String clientId) {
-        return clientId != null ? bookingService.listByClient(clientId) : bookingService.list();
+    public List<BookingResponse> list(@RequestParam(required = false) String userId) {
+        return userId != null ? bookingService.listByUser(userId) : bookingService.list();
     }
 
     @PatchMapping("/{id}/status")

@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 
 public record BookingRequest(
-        @NotBlank String clientId,
+        @NotBlank String userId,
         @NotBlank String cancellationPolicyId,
         @NotEmpty @Valid List<BookingItemRequest> items
 ) {
