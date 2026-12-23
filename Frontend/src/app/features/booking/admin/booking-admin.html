@@ -1,0 +1,105 @@
+<div class="page-head"><h1>Bookings</h1></div>
+
+<div class="stack">
+  <div class="row">
+    <div class="field search">
+      <label for="search">Search by client, offer or number</label>
+      <input id="search" class="input" type="search" #search (input)="query.set(search.value)" />
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" class="input" #filter (change)="status.set(filter.value)">
+        <option value="">All</option>
+        @for (s of statuses; track s.value) {
+          <option [value]="s.value">{{ s.label }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div class="panel panel-flush table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Client</th>
+          <th>Offer</th>
+          <th>Starts on</th>
+          <th class="num">Price</th>
+          <th>Status</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of visible(); track row.booking.id) {
+          <tr>
+            <td>
+              <strong>{{ row.client }}</strong>
+              <div class="small muted">Booking {{ row.booking.id }}</div>
+            </td>
+            <td class="wrap">
+              {{ row.offer }}
+              <div class="small muted">
+                {{ row.booking.travelers.length }}
+                {{ row.booking.travelers.length === 1 ? 'traveler' : 'travelers' }}
+              </div>
+            </td>
+            <td>{{ row.booking.startDate | date: 'd MMM y' }}</td>
+            <td class="num">{{ row.booking.totalPrice | tnd }}</td>
+            <td><app-badge [status]="row.booking.status" /></td>
+            <td class="actions">
+              @if (canComplete(row.booking)) {
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title="Complete"
+                  [attr.aria-label]="'Complete booking ' + row.booking.id"
+                  (click)="toComplete.set(row.booking)"
+                >
+                  <app-icon name="circle-check" />
+                </button>
+              }
+              @if (canCancel(row.booking)) {
+                <button
+                  type="button"
+                  class="icon-btn danger"
+                  title="Cancel"
+                  [attr.aria-label]="'Cancel booking ' + row.booking.id"
+                  (click)="toCancel.set(row.booking)"
+                >
+                  <app-icon name="x" />
+                </button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="muted">No booking found.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+<app-pagination [total]="found().length" [pageSize]="pageSize" [(page)]="page" />
+
+<app-cancel-booking
+  [booking]="toCancel()"
+  [policies]="policies()"
+  [paid]="paid()"
+  [client]="toCancel()?.userId ?? '' | userName"
+  (closed)="toCancel.set(null)"
+  (done)="load()"
+/>
+
+<app-confirm
+  heading="Mark this trip as completed?"
+  [text]="
+    (toComplete()?.userId ?? '' | userName) +
+    ' will be able to write a review, and the booking can no longer be cancelled.'
+  "
+  action="Complete the trip"
+  keep="Not yet"
+  [open]="!!toComplete()"
+  (confirmed)="complete()"
+  (cancelled)="toComplete.set(null)"
+/>

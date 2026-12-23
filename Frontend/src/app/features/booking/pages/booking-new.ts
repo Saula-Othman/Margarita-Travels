@@ -1,8 +1,15 @@
-import { Component, inject, input, numberAttribute, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, of, switchMap, tap } from 'rxjs';
 import { TndPipe } from '../../../shared/pipes/tnd.pipe';
 import { Empty } from '../../../shared/ui/empty';
 import { Icon } from '../../../shared/ui/icon';
@@ -11,10 +18,15 @@ import { ToastService } from '../../../shared/ui/toast';
 import { SeatsLeft } from '../../cataloge/components/seats-left';
 import { OfferService } from '../../cataloge/offer.service';
 import { BookingService } from '../booking.service';
+import { isRefundable, policyLabel, refundDeadline, today } from '../refund';
+
+function notInThePast(control: AbstractControl<string>): ValidationErrors | null {
+  return control.value && control.value < today() ? { past: true } : null;
+}
 
 @Component({
   selector: 'app-booking-new',
-  imports: [ReactiveFormsModule, RouterLink, Icon, Scene, SeatsLeft, Empty, TndPipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, Icon, Scene, SeatsLeft, Empty, TndPipe],
   templateUrl: './booking-new.html',
   styleUrl: './booking-new.scss',
 })
@@ -33,11 +45,46 @@ export class BookingNew {
     ),
   );
 
-  protected readonly form = this.fb.group({ travelers: this.fb.array([this.newTraveler()]) });
+  protected readonly form = this.fb.group({
+    startDate: ['', [Validators.required, notInThePast]],
+    policyId: [0, Validators.min(1)],
+    travelers: this.fb.array([this.newTraveler()]),
+  });
   protected readonly travelers = this.form.controls.travelers;
   /** Number of travelers, as a signal so the total follows. */
   protected readonly count = signal(1);
   protected readonly sending = signal(false);
+  protected readonly today = today();
+  protected readonly policyLabel = policyLabel;
+
+  /** The first policy is chosen when the list arrives. */
+  protected readonly policies = toSignal(
+    this.bookingService
+      .policies()
+      .pipe(tap((list) => this.form.controls.policyId.setValue(list[0]?.id ?? 0))),
+    { initialValue: [] },
+  );
+  private readonly startDate = toSignal(this.form.controls.startDate.valueChanges, {
+    initialValue: '',
+  });
+  private readonly policyId = toSignal(this.form.controls.policyId.valueChanges, {
+    initialValue: 0,
+  });
+
+  /** What the client gets back, for the date and the policy chosen now. */
+  protected readonly refund = computed(() => {
+    const policy = this.policies().find((p) => p.id === this.policyId());
+    const startDate = this.startDate();
+    const offer = this.offer();
+    if (!policy || !offer || !startDate || startDate < today()) {
+      return null;
+    }
+    return {
+      possible: isRefundable(startDate, policy) && policy.refundPercent > 0,
+      until: refundDeadline(startDate, policy),
+      amount: (offer.price * this.count() * policy.refundPercent) / 100,
+    };
+  });
 
   private newTraveler() {
     return this.fb.group({
@@ -57,15 +104,20 @@ export class BookingNew {
   }
 
   protected book(): void {
-    if (this.travelers.invalid) {
-      this.travelers.markAllAsTouched();
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
       return;
     }
     this.sending.set(true);
-    const travelers = this.travelers
-      .getRawValue()
-      .map((t) => ({ fullName: t.fullName, age: Number(t.age) }));
-    this.bookingService.create({ offerId: this.offerId(), travelers }).subscribe({
+    const { startDate, policyId, travelers: rows } = this.form.getRawValue();
+    const travelers = rows.map((t) => ({ fullName: t.fullName, age: Number(t.age) }));
+    const request = {
+      offerId: this.offerId(),
+      travelers,
+      startDate,
+      cancellationPolicyId: policyId,
+    };
+    this.bookingService.create(request).subscribe({
       next: (booking) => this.router.navigate(['/checkout', booking.id]),
       error: (e) => {
         this.sending.set(false);

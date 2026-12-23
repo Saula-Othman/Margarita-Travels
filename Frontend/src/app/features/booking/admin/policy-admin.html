@@ -1,0 +1,110 @@
+<div class="page-head">
+  <div>
+    <h1>Cancellation policies</h1>
+    <p>The client chooses one when booking. A policy already used by a booking cannot change.</p>
+  </div>
+  <button type="button" class="btn" (click)="add()"><app-icon name="plus" />Add a policy</button>
+</div>
+
+<div class="panel panel-flush table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>What the client reads</th>
+        <th class="num">Deadline</th>
+        <th class="num">Refund</th>
+        <th class="num">Bookings</th>
+        <th><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.policy.id) {
+        <tr>
+          <td class="wrap">
+            <strong>{{ row.label }}</strong>
+          </td>
+          <td class="num">{{ row.policy.deadlineHours }} h</td>
+          <td class="num">{{ row.policy.refundPercent }}%</td>
+          <td class="num">{{ row.used }}</td>
+          <td class="actions">
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.aria-label]="'Edit ' + row.label"
+              (click)="edit(row.policy, row.used)"
+            >
+              <app-icon name="pencil" />
+            </button>
+            <button
+              type="button"
+              class="icon-btn danger"
+              [attr.aria-label]="'Delete ' + row.label"
+              (click)="askDelete(row.policy, row.used)"
+            >
+              <app-icon name="trash-2" />
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5" class="muted">No policy yet. Clients need at least one to book.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal
+  [heading]="editing() ? 'Edit the policy' : 'Add a policy'"
+  [open]="formOpen()"
+  (closed)="formOpen.set(false)"
+>
+  <form class="form" [formGroup]="form" (ngSubmit)="save()">
+    <div class="form-row">
+      <div class="field">
+        <label for="deadline">Hours before the start</label>
+        <input
+          id="deadline"
+          class="input"
+          type="number"
+          min="0"
+          step="1"
+          formControlName="deadlineHours"
+        />
+        @if (form.controls.deadlineHours.touched && form.controls.deadlineHours.invalid) {
+          <span class="error">Use a whole number, 0 or more.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="percent">Refund (%)</label>
+        <input
+          id="percent"
+          class="input"
+          type="number"
+          min="0"
+          max="100"
+          step="1"
+          formControlName="refundPercent"
+        />
+        @if (form.controls.refundPercent.touched && form.controls.refundPercent.invalid) {
+          <span class="error">A whole number from 0 to 100.</span>
+        }
+      </div>
+    </div>
+    <div class="row">
+      <button type="submit" class="btn">
+        {{ editing() ? 'Save the policy' : 'Add the policy' }}
+      </button>
+      <button type="button" class="btn btn-line" (click)="formOpen.set(false)">Cancel</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-confirm
+  heading="Delete this policy?"
+  [text]="deleteText()"
+  action="Delete the policy"
+  [open]="!!toDelete()"
+  (confirmed)="remove()"
+  (cancelled)="toDelete.set(null)"
+/>
