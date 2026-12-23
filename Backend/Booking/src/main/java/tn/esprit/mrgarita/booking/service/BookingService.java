@@ -20,6 +20,11 @@ import tn.esprit.mrgarita.booking.repository.BookingRepository;
 import java.math.BigDecimal;
 import java.util.List;
 
+import lombok.extern.slf4j.Slf4j;
+import tn.esprit.mrgarita.booking.dto.SeatsRequest;
+import java.util.ArrayList;
+
+@Slf4j
 @Service
 @Transactional
 public class BookingService {
@@ -50,18 +55,27 @@ public class BookingService {
                 .cancellationPolicy(policy)
                 .build();
 
-        request.items().stream()
-                .map(this::toItemEntity)
-                .forEach(item -> addItem(booking, item));
+        List<BookingItem> reservedItems = new ArrayList<>();
+        try {
+            for (BookingItemRequest itemRequest : request.items()) {
+                BookingItem item = toItemEntity(itemRequest);
+                reserveSeats(item);
+                reservedItems.add(item);
+                addItem(booking, item);
+            }
 
-        booking.setTotalAmount(computeTotalAmount(booking.getItems()));
+            booking.setTotalAmount(computeTotalAmount(booking.getItems()));
+            Booking saved = bookingRepository.saveAndFlush(booking);
 
-        Booking saved = bookingRepository.save(booking);
+            paymentRequestPublisher.publish(new PaymentRequestEvent(
+                    saved.getId(), saved.getClientId(), saved.getTotalAmount(), CURRENCY));
 
-        paymentRequestPublisher.publish(new PaymentRequestEvent(
-                saved.getId(), saved.getClientId(), saved.getTotalAmount(), CURRENCY));
-
-        return toResponse(saved);
+            return toResponse(saved);
+        } catch (RuntimeException ex) {
+            // The database rolls back by itself, but Cataloge is another service: undo it by hand
+            releaseSeats(reservedItems);
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -85,8 +99,44 @@ public class BookingService {
 
     public BookingResponse updateStatus(String id, BookingStatus status) {
         Booking booking = findEntity(id);
+        BookingStatus oldStatus = booking.getStatus();
+
+        if (!isActive(oldStatus) && isActive(status)) {
+            throw new InvalidBookingStatusException(
+                    "Booking " + id + " is " + oldStatus + " and cannot become " + status);
+        }
+
         booking.setStatus(status);
-        return toResponse(bookingRepository.save(booking));
+        Booking saved = bookingRepository.saveAndFlush(booking);
+
+        // Only an active booking still holds seats, so they are never released twice
+        if (isActive(oldStatus) && (status == BookingStatus.CANCELLED || status == BookingStatus.REFUNDED)) {
+            releaseSeats(saved.getItems());
+        }
+        return toResponse(saved);
+    }
+
+    private boolean isActive(BookingStatus status) {
+        return status == BookingStatus.PENDING || status == BookingStatus.CONFIRMED;
+    }
+
+    private void reserveSeats(BookingItem item) {
+        try {
+            catalogueClient.reserveSeats(item.getOfferId(), new SeatsRequest(item.getQuantity()));
+        } catch (FeignException.Conflict ex) {
+            // Another client took the last seats after our availability check
+            throw new OfferUnavailableException("Not enough seats left for offer: " + item.getOfferId());
+        }
+    }
+
+    private void releaseSeats(List<BookingItem> items) {
+        for (BookingItem item : items) {
+            try {
+                catalogueClient.releaseSeats(item.getOfferId(), new SeatsRequest(item.getQuantity()));
+            } catch (RuntimeException ex) {
+                log.error("Could not release {} seat(s) of offer {}", item.getQuantity(), item.getOfferId(), ex);
+            }
+        }
     }
 
     private Booking findEntity(String id) {
@@ -95,7 +145,7 @@ public class BookingService {
     }
 
     private BookingItem toItemEntity(BookingItemRequest request) {
-        OfferResponse offer = fetchOffer(request.offerId());
+        OfferResponse offer = fetchOffer(request.offerId(),request.quantity());
         return BookingItem.builder()
                 .offerId(offer.id())
                 .quantity(request.quantity())
@@ -104,10 +154,10 @@ public class BookingService {
                 .build();
     }
 
-    private OfferResponse fetchOffer(String offerId) {
+    private OfferResponse fetchOffer(String offerId,int seats) {
         OfferResponse offer;
         try {
-            offer = catalogueClient.getOffer(offerId);
+            offer = catalogueClient.getOffer(offerId,seats);
         } catch (FeignException.NotFound ex) {
             throw new OfferUnavailableException("Offer not found: " + offerId);
         }
