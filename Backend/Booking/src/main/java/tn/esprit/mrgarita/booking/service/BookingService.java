@@ -8,6 +8,7 @@ import tn.esprit.mrgarita.booking.dto.BookingItemRequest;
 import tn.esprit.mrgarita.booking.dto.BookingItemResponse;
 import tn.esprit.mrgarita.booking.dto.BookingRequest;
 import tn.esprit.mrgarita.booking.dto.BookingResponse;
+import tn.esprit.mrgarita.booking.dto.CancellationResponse;
 import tn.esprit.mrgarita.booking.dto.OfferResponse;
 import tn.esprit.mrgarita.booking.entity.Booking;
 import tn.esprit.mrgarita.booking.entity.BookingItem;
@@ -18,6 +19,9 @@ import tn.esprit.mrgarita.booking.messaging.PaymentRequestPublisher;
 import tn.esprit.mrgarita.booking.repository.BookingRepository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import lombok.extern.slf4j.Slf4j;
@@ -114,6 +118,37 @@ public class BookingService {
             releaseSeats(saved.getItems());
         }
         return toResponse(saved);
+    }
+
+    public CancellationResponse cancel(String id) {
+        Booking booking = findEntity(id);
+        if (!isActive(booking.getStatus())) {
+            throw new InvalidBookingStatusException(
+                    "Booking " + id + " is " + booking.getStatus() + " and cannot be cancelled");
+        }
+
+        // Computed before the status changes, because it depends on the current status
+        int refundPercent = computeRefundPercent(booking);
+        BigDecimal refundAmount = booking.getTotalAmount()
+                .multiply(BigDecimal.valueOf(refundPercent))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+        updateStatus(id, BookingStatus.CANCELLED);
+        return new CancellationResponse(id, BookingStatus.CANCELLED, refundPercent, refundAmount);
+    }
+
+    private int computeRefundPercent(Booking booking) {
+        // A PENDING booking is not paid yet, so there is nothing to refund
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            return 0;
+        }
+        CancellationPolicy policy = booking.getCancellationPolicy();
+        LocalDate firstStart = booking.getItems().stream()
+                .map(BookingItem::getStartDate)
+                .min(LocalDate::compareTo)
+                .orElseThrow();
+        LocalDateTime deadline = firstStart.atStartOfDay().minusHours(policy.getDeadlineHours());
+        return LocalDateTime.now().isAfter(deadline) ? 0 : policy.getRefundPercent();
     }
 
     private boolean isActive(BookingStatus status) {
