@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.mrgarita.booking.dto.BookingRequest;
 import tn.esprit.mrgarita.booking.dto.BookingResponse;
 import tn.esprit.mrgarita.booking.dto.BookingStatusUpdateRequest;
+import tn.esprit.mrgarita.booking.dto.CancellationResponse;
 import tn.esprit.mrgarita.booking.service.BookingService;
 
 import java.util.List;
@@ -47,5 +48,10 @@ public class BookingController {
     @PatchMapping("/{id}/status")
     public BookingResponse updateStatus(@PathVariable String id, @Valid @RequestBody BookingStatusUpdateRequest request) {
         return bookingService.updateStatus(id, request.status());
+    }
+
+    @PatchMapping("/{id}/cancel")
+    public CancellationResponse cancel(@PathVariable String id) {
+        return bookingService.cancel(id);
     }
 }

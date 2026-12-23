@@ -8,4 +8,6 @@ import java.util.List;
 public interface BookingRepository extends JpaRepository<Booking, String> {
 
     List<Booking> findByClientId(String clientId);
+
+    boolean existsByCancellationPolicyId(String cancellationPolicyId);
 }
