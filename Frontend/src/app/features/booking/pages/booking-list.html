@@ -1,9 +1,22 @@
 <div class="container page">
-  <div class="page-head"><h1>My bookings</h1></div>
+  <div class="page-head">
+    <h1>My bookings</h1>
+    @if (rows()?.length) {
+      <label class="row">
+        <span class="small muted">Show</span>
+        <select class="input filter" [value]="status()" (change)="setStatus($event)">
+          <option value="">All bookings</option>
+          @for (s of statuses; track s.value) {
+            <option [value]="s.value">{{ s.label }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
 
-  @if (rows(); as rows) {
+  @if (visible(); as list) {
     <div class="stack">
-      @for (row of rows; track row.booking.id) {
+      @for (row of list; track row.booking.id) {
         <article class="ticket">
           <div class="stack main">
             <div class="row between">
@@ -11,11 +24,18 @@
               <span class="small muted">Booking {{ row.booking.id }}</span>
             </div>
             <div>
-              <h2>{{ row.offer?.title ?? 'Offer removed from the site' }}</h2>
+              <h2>
+                <a [routerLink]="['/bookings', row.booking.id]">{{
+                  row.offer?.title ?? 'Offer removed from the site'
+                }}</a>
+              </h2>
               @if (row.offer; as offer) {
                 <p class="muted">{{ offer.destination.city }}, {{ offer.destination.country }}</p>
               }
             </div>
+            <p>
+              <span class="muted">Starts on</span> {{ row.booking.startDate | date: 'd MMMM y' }}
+            </p>
             <p><span class="muted">For</span> {{ row.names }}</p>
           </div>
           <div class="stub">
@@ -56,28 +76,42 @@
                   >Make a claim</a
                 >
               }
+              @case ('CANCELLED') {
+                @if (row.booking.refundAmount) {
+                  <span class="small">Refund: {{ row.booking.refundAmount | tnd }}</span>
+                }
+              }
             }
+            <a [routerLink]="['/bookings', row.booking.id]">See the details</a>
           </div>
         </article>
       } @empty {
-        <app-empty
-          icon="ticket"
-          heading="You have no booking yet"
-          text="Your trips will be here, with their invoices."
-        >
-          <a routerLink="/offers" class="btn">Find an offer</a>
-        </app-empty>
+        @if (rows()?.length) {
+          <app-empty
+            icon="ticket"
+            heading="No booking with this status"
+            text="Your other bookings are still there."
+          >
+            <button type="button" class="btn" (click)="status.set('')">Show all bookings</button>
+          </app-empty>
+        } @else {
+          <app-empty
+            icon="ticket"
+            heading="You have no booking yet"
+            text="Your trips will be here, with their invoices."
+          >
+            <a routerLink="/offers" class="btn">Find an offer</a>
+          </app-empty>
+        }
       }
     </div>
   }
 </div>
 
-<app-confirm
-  heading="Cancel this booking?"
-  text="Your seats go back on sale right away. If you have paid, the agency will refund you."
-  action="Cancel the booking"
-  keep="Keep my booking"
-  [open]="!!toCancel()"
-  (confirmed)="cancel()"
-  (cancelled)="toCancel.set(null)"
+<app-cancel-booking
+  [booking]="toCancel()"
+  [policies]="policies()"
+  [paid]="paid()"
+  (closed)="toCancel.set(null)"
+  (done)="load()"
 />
