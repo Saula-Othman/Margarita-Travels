@@ -12,20 +12,15 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RabbitMQConfig {
 
-    public static final String PAYMENT_EXCHANGE = "payment.exchange";
-    public static final String PAYMENT_REQUEST_ROUTING_KEY = "payment.request";
-    public static final String PAYMENT_REQUEST_QUEUE = "payment.request.queue";
-    public static final String PAYMENT_RESULT_ROUTING_KEY = "payment.result";
-    public static final String PAYMENT_RESULT_QUEUE = "booking.payment-result.queue";
+    /** One topic exchange for all services (see Documentation/API-Contracts.md). */
+    public static final String EVENTS_EXCHANGE = "margarita.events";
+    public static final String PAYMENT_DONE = "payment.done";
+    public static final String PAYMENT_FAILED = "payment.failed";
+    public static final String PAYMENT_RESULT_QUEUE = "booking.payment-result";
 
     @Bean
-    public TopicExchange paymentExchange() {
-        return new TopicExchange(PAYMENT_EXCHANGE);
-    }
-
-    @Bean
-    public Queue paymentRequestQueue() {
-        return new Queue(PAYMENT_REQUEST_QUEUE, true);
+    public TopicExchange eventsExchange() {
+        return new TopicExchange(EVENTS_EXCHANGE, true, false);
     }
 
     @Bean
@@ -34,13 +29,13 @@ public class RabbitMQConfig {
     }
 
     @Bean
-    public Binding paymentRequestBinding() {
-        return BindingBuilder.bind(paymentRequestQueue()).to(paymentExchange()).with(PAYMENT_REQUEST_ROUTING_KEY);
+    public Binding paymentDoneBinding() {
+        return BindingBuilder.bind(paymentResultQueue()).to(eventsExchange()).with(PAYMENT_DONE);
     }
 
     @Bean
-    public Binding paymentResultBinding() {
-        return BindingBuilder.bind(paymentResultQueue()).to(paymentExchange()).with(PAYMENT_RESULT_ROUTING_KEY);
+    public Binding paymentFailedBinding() {
+        return BindingBuilder.bind(paymentResultQueue()).to(eventsExchange()).with(PAYMENT_FAILED);
     }
 
     @Bean

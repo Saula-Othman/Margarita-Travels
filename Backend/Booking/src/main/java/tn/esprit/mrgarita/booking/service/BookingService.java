@@ -14,8 +14,6 @@ import tn.esprit.mrgarita.booking.entity.Booking;
 import tn.esprit.mrgarita.booking.entity.BookingItem;
 import tn.esprit.mrgarita.booking.entity.BookingStatus;
 import tn.esprit.mrgarita.booking.entity.CancellationPolicy;
-import tn.esprit.mrgarita.booking.event.PaymentRequestEvent;
-import tn.esprit.mrgarita.booking.messaging.PaymentRequestPublisher;
 import tn.esprit.mrgarita.booking.repository.BookingRepository;
 
 import java.math.BigDecimal;
@@ -33,28 +31,23 @@ import java.util.ArrayList;
 @Transactional
 public class BookingService {
 
-    private static final String CURRENCY = "TND";
-
     private final BookingRepository bookingRepository;
     private final CancellationPolicyService cancellationPolicyService;
     private final CatalogueClient catalogueClient;
-    private final PaymentRequestPublisher paymentRequestPublisher;
 
     public BookingService(BookingRepository bookingRepository,
                            CancellationPolicyService cancellationPolicyService,
-                           CatalogueClient catalogueClient,
-                           PaymentRequestPublisher paymentRequestPublisher) {
+                           CatalogueClient catalogueClient) {
         this.bookingRepository = bookingRepository;
         this.cancellationPolicyService = cancellationPolicyService;
         this.catalogueClient = catalogueClient;
-        this.paymentRequestPublisher = paymentRequestPublisher;
     }
 
     public BookingResponse create(BookingRequest request) {
         CancellationPolicy policy = cancellationPolicyService.findEntity(request.cancellationPolicyId());
 
         Booking booking = Booking.builder()
-                .clientId(request.clientId())
+                .userId(request.userId())
                 .status(BookingStatus.PENDING)
                 .cancellationPolicy(policy)
                 .build();
@@ -68,13 +61,8 @@ public class BookingService {
                 addItem(booking, item);
             }
 
-            booking.setTotalAmount(computeTotalAmount(booking.getItems()));
-            Booking saved = bookingRepository.saveAndFlush(booking);
-
-            paymentRequestPublisher.publish(new PaymentRequestEvent(
-                    saved.getId(), saved.getClientId(), saved.getTotalAmount(), CURRENCY));
-
-            return toResponse(saved);
+            booking.setTotalPrice(computeTotalPrice(booking.getItems()));
+            return toResponse(bookingRepository.saveAndFlush(booking));
         } catch (RuntimeException ex) {
             // The database rolls back by itself, but Cataloge is another service: undo it by hand
             releaseSeats(reservedItems);
@@ -88,8 +76,8 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
-    public List<BookingResponse> listByClient(String clientId) {
-        return bookingRepository.findByClientId(clientId).stream()
+    public List<BookingResponse> listByUser(String userId) {
+        return bookingRepository.findByUserId(userId).stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -129,7 +117,7 @@ public class BookingService {
 
         // Computed before the status changes, because it depends on the current status
         int refundPercent = computeRefundPercent(booking);
-        BigDecimal refundAmount = booking.getTotalAmount()
+        BigDecimal refundAmount = booking.getTotalPrice()
                 .multiply(BigDecimal.valueOf(refundPercent))
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
@@ -143,11 +131,7 @@ public class BookingService {
             return 0;
         }
         CancellationPolicy policy = booking.getCancellationPolicy();
-        LocalDate firstStart = booking.getItems().stream()
-                .map(BookingItem::getStartDate)
-                .min(LocalDate::compareTo)
-                .orElseThrow();
-        LocalDateTime deadline = firstStart.atStartOfDay().minusHours(policy.getDeadlineHours());
+        LocalDateTime deadline = departureDate(booking).atStartOfDay().minusHours(policy.getDeadlineHours());
         return LocalDateTime.now().isAfter(deadline) ? 0 : policy.getRefundPercent();
     }
 
@@ -172,6 +156,14 @@ public class BookingService {
                 log.error("Could not release {} seat(s) of offer {}", item.getQuantity(), item.getOfferId(), ex);
             }
         }
+    }
+
+    /** The trip starts with its earliest item. */
+    private LocalDate departureDate(Booking booking) {
+        return booking.getItems().stream()
+                .map(BookingItem::getStartDate)
+                .min(LocalDate::compareTo)
+                .orElseThrow();
     }
 
     private Booking findEntity(String id) {
@@ -207,7 +199,7 @@ public class BookingService {
         booking.getItems().add(item);
     }
 
-    private BigDecimal computeTotalAmount(List<BookingItem> items) {
+    private BigDecimal computeTotalPrice(List<BookingItem> items) {
         return items.stream()
                 .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -220,10 +212,11 @@ public class BookingService {
 
         return new BookingResponse(
                 booking.getId(),
-                booking.getClientId(),
+                booking.getUserId(),
                 booking.getStatus(),
-                booking.getTotalAmount(),
+                booking.getTotalPrice(),
                 booking.getCreatedAt(),
+                departureDate(booking),
                 booking.getCancellationPolicy().getId(),
                 items
         );

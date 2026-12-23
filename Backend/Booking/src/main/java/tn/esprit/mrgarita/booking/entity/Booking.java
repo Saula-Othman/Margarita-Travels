@@ -39,15 +39,16 @@ public class Booking {
     @Column(updatable = false, nullable = false, length = 36)
     private String id;
 
-    @Column(nullable = false)
-    private String clientId;
+    /** Keycloak ID of the client (claim "sub"). The column keeps its first name, so existing data stays valid. */
+    @Column(name = "client_id", nullable = false)
+    private String userId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private BookingStatus status;
 
-    @Column(nullable = false, precision = 10, scale = 2)
-    private BigDecimal totalAmount;
+    @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal totalPrice;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

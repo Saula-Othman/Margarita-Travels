@@ -18,7 +18,7 @@ import tn.esprit.mrgarita.booking.service.CancellationPolicyService;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/cancellation-policies")
+@RequestMapping("/cancellation-policies")
 public class CancellationPolicyController {
 
     private final CancellationPolicyService cancellationPolicyService;
