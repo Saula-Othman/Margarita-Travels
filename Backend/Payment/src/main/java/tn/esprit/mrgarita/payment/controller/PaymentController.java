@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.payment.controller;
 
+import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,7 @@ public class PaymentController {
     private final HttpServletRequest request;
 
     private String authorization(){return request.getHeader("Authorization");}
-    private long owner(){return identity.owner(authorization());}
+    private String owner(){return identity.owner(authorization());}
 
     @PostMapping
     public ResponseEntity<PaymentResponse> pay(@Valid @RequestBody PaymentRequest payment) {
@@ -35,14 +36,14 @@ public class PaymentController {
 
     @GetMapping("/{id}")
     public PaymentResponse get(@PathVariable Long id) {
-        long owner=owner();
+        String owner=owner();
         var response=service.getPayment(id);
-        if(response.userId()!=owner)throw new ApiException(HttpStatus.NOT_FOUND,"Unknown payment");
+        if(!owner.equals(response.userId()))throw new ApiException(HttpStatus.NOT_FOUND,"Unknown payment");
         return response;
     }
 
     @GetMapping("/plans/{booking}")
-    public Schedule.Summary plan(@PathVariable long booking){return checkout.summary(booking,owner());}
+    public Schedule.Summary plan(@PathVariable UUID booking){return checkout.summary(booking,owner());}
 
     @GetMapping("/wallet")
     public Map<String,BigDecimal> wallet(){return Map.of("balanceTnd",checkout.balance(owner()));}
@@ -57,10 +58,10 @@ public class PaymentController {
     }
 
     @GetMapping("/plans/{booking}/refund")
-    public Checkout.Refund preview(@PathVariable long booking){return checkout.preview(booking,owner());}
+    public Checkout.Refund preview(@PathVariable UUID booking){return checkout.preview(booking,owner());}
 
     @PostMapping("/plans/{booking}/cancel")
-    public Checkout.Refund cancel(@PathVariable long booking){
+    public Checkout.Refund cancel(@PathVariable UUID booking){
         identity.staff(authorization());
         return checkout.cancel(booking);
     }

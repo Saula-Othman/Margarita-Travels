@@ -21,7 +21,7 @@ public class Reports {
     private final PaymentRepository payments;
     private final Schedules schedules;
 
-    public record Entry(LocalDate date,Long paymentId,Long bookingId,String operation,String method,BigDecimal valueTnd){}
+    public record Entry(LocalDate date,Long paymentId,UUID bookingId,String operation,String method,BigDecimal valueTnd){}
     public record Report(LocalDate from,LocalDate to,long successful,long failed,long overdueNow,
                          BigDecimal paidTnd,BigDecimal refundsTnd,BigDecimal netTnd,
                          Map<String,BigDecimal> monthlyNet,Map<String,BigDecimal> byMethod,List<Entry> entries){}
@@ -70,7 +70,7 @@ public class Reports {
             String[] titles={"Date","Paiement","Réservation","Opération","Mode","Net TND"};
             for(int i=0;i<titles.length;i++){
                 header.createCell(i).setCellValue(titles[i]);
-                sheet.setColumnWidth(i,5200);
+                sheet.setColumnWidth(i,i==2 ? 11500 : 5200);
             }
             sheet.createFreezePane(0,1);
             for(var e:r.entries()){

@@ -1,6 +1,6 @@
 # Payment et facturation
 
-Toutes les routes ci-dessous passent par la passerelle à l'adresse http://localhost:8080/payment. Envoyer Authorization avec Bearer et le jeton d'accès Keycloak de margarita-app. Le compte client doit avoir un userId numérique attribué par l'équipe et identique à celui de Booking. Les opérations de gestion vérifient realm_access.roles (AGENT ou ADMIN).
+Toutes les routes ci-dessous passent par la passerelle à l'adresse http://localhost:8080/payment. Envoyer Authorization avec Bearer et le jeton d'accès Keycloak de margarita-app. Le compte client doit avoir un identifiant Keycloak correspondant au champ userId de Booking (claim sub du jeton, chaîne sans conversion numérique). Les opérations de gestion vérifient realm_access.roles (AGENT ou ADMIN).
 
 ## Parcours pour le frontend commun
 
@@ -8,12 +8,12 @@ Toutes les routes ci-dessous passent par la passerelle à l'adresse http://local
 2. Envoyer POST /payments avec un exemple de corps de simulation.
 
 ```json
-{"bookingId":42,"method":"CARD","cardNumber":"4242424242424242","installments":3,"installmentNumber":1,"currency":"EUR"}
+{"bookingId":"e6ec599a-693a-423c-b52d-5d29f5d645b5","method":"CARD","cardNumber":"4242424242424242","installments":3,"installmentNumber":1,"currency":"EUR"}
 ```
 
-3. Lire GET /payments/plans/42 puis envoyer le numéro suivant avec le même choix de devise et de durée. Les échéances sont espacées de 30 jours et doivent précéder le départ. Un paiement anticipé est permis. Le dernier versement absorbe le reliquat d'arrondi en TND. La référence payment.done correspond au dernier versement et son montant à la réservation entière.
+3. Lire GET /payments/plans/{bookingId} puis envoyer le numéro suivant avec le même choix de devise et de durée. Les échéances sont espacées de 30 jours et doivent précéder le départ. Un paiement anticipé est permis. Le dernier versement absorbe le reliquat d'arrondi en TND. La référence payment.done correspond au dernier versement et son montant à la réservation entière.
 4. Lire GET /payments/me?page=0&size=20, GET /payments/{id}, GET /invoices/{id} et GET /invoices/{id}/pdf. Le QR encode GET /invoices/{id}/verify/{number}. Le client du scanner doit joindre son jeton. Comparer la réponse au document. PAYMENT_PUBLIC_URL définit la racine publique avec /payment, sans barre finale. Le QR vérifie le registre, sans signature du fichier.
-5. Lire GET /payments/plans/42/refund. Pour annuler le plan entier, un agent ou admin appelle POST /payments/plans/42/cancel. POST /payments/{id}/refund annule également tout le plan de cette transaction. Le service crédite le portefeuille en TND, y compris pour Stripe test. Les anciens paiements sans plan conservent leur remboursement historique. L'annulation concerne Payment uniquement. L'équipe Booking doit synchroniser les annulations de réservation.
+5. Lire GET /payments/plans/{bookingId}/refund. Pour annuler le plan entier, un agent ou admin appelle POST /payments/plans/{bookingId}/cancel. POST /payments/{id}/refund annule également tout le plan de cette transaction. Le service crédite le portefeuille en TND, y compris pour Stripe test. Les anciens paiements sans plan conservent leur remboursement historique. L'annulation concerne Payment uniquement. L'équipe Booking doit synchroniser les annulations de réservation.
 6. GET /payments/wallet donne le solde. Utiliser WALLET pour régler les échéances si le solde suffit. GET /payments/notifications liste les 100 derniers messages.
 
 Les jours avant le départ sont calculés à Tunis. Les taux de crédit appliqués aux sommes versées sont de 100 % au-delà de 30 jours, 75 % de 15 à 30, 50 % de 7 à 14 et 0 % de 1 à 6. À partir du départ, l'annulation est fermée.
@@ -29,3 +29,19 @@ Les jours avant le départ sont calculés à Tunis. Les taux de crédit appliqu�
 ## Tests et intégration
 
 Lancer `mvn test` avec Java 17 ou supérieur. Les tests utilisent H2, Booking et RabbitMQ simulés. La configuration MySQL de développement utilise Hibernate update. Vérifier les colonnes enum method et status sur une base déjà créée et préparer les migrations avant déploiement. Les rappels supposent une instance de Payment. Aucune donnée du registre de l'ancienne démo Angular n'est importée.
+
+## Contrat Booking
+
+Par défaut, Payment appelle GET /bookings/{id} via Eureka. Pour un test isolé, payment.booking-url permet de cibler un serveur HTTP de test. Exemple de réponse attendue pour le premier versement.
+
+~~~json
+{"id":"e6ec599a-693a-423c-b52d-5d29f5d645b5","userId":"34b351aa-7142-4f04-9788-184a2fe4cc04","totalPrice":2700.00,"status":"PENDING","departureDate":"2030-06-15"}
+~~~
+
+Pour tester avec l’ancienne version de Booking, activer payment.legacy-booking=true. Cette option utilise GET /api/bookings/{id}, clientId et totalAmount. Si chaque prestation possède un startDate, la première date sert de départ. Sinon la date est absente. Le clientId doit déjà correspondre au sub Keycloak. Désactiver cette option dès le déploiement du nouveau contrat. Les consommateurs RabbitMQ restent à configurer côté Booking.
+
+Le champ bookingId est un UUID, userId est le sub Keycloak exact. Les identifiants de paiement et facture restent numériques. Sur margarita.events, les messages JSON contiennent eventId, type, occurredAt et data. payment.done fournit paymentId, bookingId, userId et amount. payment.failed fournit paymentId, bookingId et reason.
+
+### Base existante
+
+Sur une base MySQL neuve Hibernate crée les colonnes booking_id en VARCHAR(36) et user_id en chaîne. Avant toute mise à niveau d’une ancienne base contenant des identifiants numériques, faire une sauvegarde et établir la correspondance réelle avec Booking et Keycloak. Migrer ensemble payments, payment_schedules, payment_wallets et payment_notices (y compris les clés des rappels). Une simple conversion SQL des nombres en texte ne suffit pas. Éviter le démarrage avec ddl-auto=update sur des données non migrées.

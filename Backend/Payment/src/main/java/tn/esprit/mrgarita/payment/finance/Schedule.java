@@ -9,9 +9,12 @@ import java.util.stream.IntStream;
 @Entity
 @Table(name="payment_schedules")
 public class Schedule {
-    @Id Long bookingId;
+    @Id
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
+    @Column(length = 36, nullable = false)
+    UUID bookingId;
     @Version Long revision;
-    Long userId;
+    String userId;
     LocalDate startDate, departureDate;
     int parts, paid;
     String currency, email;
@@ -19,7 +22,7 @@ public class Schedule {
     Instant cancelledAt;
 
     public record Due(int number, LocalDate dueDate, BigDecimal amountTnd, String status) {}
-    public record Summary(Long bookingId, String currency, BigDecimal totalTnd, BigDecimal paidTnd,
+    public record Summary(UUID bookingId, String currency, BigDecimal totalTnd, BigDecimal paidTnd,
                           BigDecimal remainingTnd, LocalDate departureDate, Instant cancelledAt,
                           BigDecimal creditedTnd, List<Due> installments) {}
 

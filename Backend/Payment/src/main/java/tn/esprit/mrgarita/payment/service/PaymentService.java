@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.payment.service;
 
+import java.util.UUID;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +35,9 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final InvoiceRepository invoiceRepository;
     private final BookingClient bookingClient;
+
+    @org.springframework.beans.factory.annotation.Value("${payment.legacy-booking:false}")
+    private boolean legacyBooking;
     private final RabbitTemplate rabbitTemplate;
 
     public BookingDto checkedBooking(PaymentRequest req) {
@@ -76,20 +80,20 @@ public class PaymentService {
             payment.setInvoice(createInvoice(payment));
             if(index==parts) publish(RabbitConfig.PAYMENT_DONE, Map.of(
                     "paymentId", payment.getId(),
-                    "bookingId", payment.getBookingId(),
+                    "bookingId", payment.getBookingId().toString(),
                     "userId", payment.getUserId(),
                     "amount", booking.totalPrice()));
         } else {
             publish(RabbitConfig.PAYMENT_FAILED, Map.of(
                     "paymentId", payment.getId(),
-                    "bookingId", payment.getBookingId(),
+                    "bookingId", payment.getBookingId().toString(),
                     "reason", payment.getFailureReason()));
         }
         return PaymentResponse.from(payment);
     }
 
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Slice<PaymentResponse> history(long userId, int page, int size) {
+    public org.springframework.data.domain.Slice<PaymentResponse> history(String userId, int page, int size) {
         if (page < 0 || size < 1 || size > 50 || (long) page * size > Integer.MAX_VALUE) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid page or size (1-50)");
         }
@@ -114,19 +118,25 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
-    public InvoiceResponse getInvoice(Long id, long owner) {
+    public InvoiceResponse getInvoice(Long id, String owner) {
         return invoiceRepository.findById(id)
-                .filter(invoice -> invoice.getPayment().getUserId() == owner)
+                .filter(invoice -> owner.equals(invoice.getPayment().getUserId()))
                 .map(InvoiceResponse::from)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Invoice " + id + " not found"));
     }
 
     // ---------------------------------------------------------------- helpers
 
-    private BookingDto fetchBooking(Long bookingId) {
+    private BookingDto fetchBooking(UUID bookingId) {
         try {
-            BookingDto booking = bookingClient.getBooking(bookingId);
-            if (booking == null || booking.totalPrice() == null || booking.userId() == null) {
+            BookingDto booking;
+            if (legacyBooking) {
+                var response = bookingClient.getLegacyBooking(bookingId);
+                booking = response == null ? null : response.toBooking();
+            } else {
+                booking = bookingClient.getBooking(bookingId);
+            }
+            if (booking == null || booking.totalPrice() == null || booking.userId() == null || booking.userId().isBlank()) {
                 throw new ApiException(HttpStatus.BAD_GATEWAY, "Invalid answer from Booking");
             }
             return booking;

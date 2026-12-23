@@ -1,11 +1,12 @@
 package tn.esprit.mrgarita.payment.dto;
 
+import java.util.UUID;
 import tn.esprit.mrgarita.payment.entity.Invoice;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 
-public record InvoiceResponse(Long id, String invoiceNumber, Long paymentId, Long bookingId,
+public record InvoiceResponse(Long id, String invoiceNumber, Long paymentId, UUID bookingId,
                               BigDecimal amount, String pdfUrl, Instant issuedAt, Instant refundedAt,
                               BigDecimal refundAmount, Integer installmentNumber, Integer installments,
                               BigDecimal convertedAmount, String currency) {

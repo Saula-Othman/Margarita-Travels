@@ -7,7 +7,8 @@ import java.time.Instant;
 @Table(name="payment_notices")
 public class Notice {
     @Id String noticeId;
-    Long userId, invoiceId;
+    String userId;
+    Long invoiceId;
     String recipient, message;
     Instant createdAt, sentAt;
     int attempts;

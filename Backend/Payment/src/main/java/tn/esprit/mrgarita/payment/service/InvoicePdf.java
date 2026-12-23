@@ -44,7 +44,8 @@ public final class InvoicePdf {
         text(48, 682, normal, 15, i.invoiceNumber());
         out.setNonStrokingColor(0.05f, 0.19f, 0.29f);
         row(590, "Date d’émission", DATE.format(i.issuedAt()) + " (Tunis)");
-        row(545, "Réservation", "#" + i.bookingId());
+        text(48, 545, normal, 13, "Réservation");
+        text(222, 545, bold, 11, "#" + i.bookingId());
         row(500, "Paiement", "#" + i.paymentId());
         String status="Payé";
         if(i.refundedAt()!=null)status=i.refundAmount()==null || i.amount().compareTo(i.refundAmount())==0 ?

@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.payment.finance;
 
+import java.util.UUID;
 import com.stripe.exception.*;
 import com.stripe.model.PaymentIntent;
 import com.stripe.net.RequestOptions;
@@ -14,7 +15,7 @@ import java.math.BigDecimal;
 public class TestStripe {
     @Value("${payment.stripe.test-key:}") private String key;
 
-    public String charge(long booking, int part, BigDecimal amount, String currency) {
+    public String charge(UUID booking, int part, BigDecimal amount, String currency) {
         if (!key.startsWith("sk_test_")) throw new ApiException(SERVICE_UNAVAILABLE,"Stripe test disabled");
         if ("TND".equals(currency)) throw new ApiException(BAD_REQUEST,"Stripe test requires EUR or USD");
         long minor = Rates.convert(amount,currency).movePointRight(2).longValueExact();

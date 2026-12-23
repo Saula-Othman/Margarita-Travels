@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.payment.entity;
 
+import java.util.UUID;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -16,12 +17,13 @@ public class Payment {
     private Long id;
 
     /** Reference to Booking (no foreign key across services). */
-    @Column(nullable = false)
-    private Long bookingId;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
+    @Column(length = 36, nullable = false)
+    private UUID bookingId;
 
     /** Copied from Booking so Loyalty can credit points. */
     @Column(nullable = false)
-    private Long userId;
+    private String userId;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;

@@ -35,16 +35,13 @@ class PaymentIdentity {
             throw new ApiException(HttpStatus.FORBIDDEN,"Staff only");
     }
 
-    long owner(String header){return owner(token(header));}
+    String owner(String header) { return owner(token(header)); }
 
-    long owner(Jwt jwt) {
-        long owner;
-        try {
-            owner = Long.parseLong(String.valueOf(jwt.getClaims().get("userId")));
-        } catch (NumberFormatException ex) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Account not linked");
+    String owner(Jwt jwt) {
+        String subject = jwt.getSubject();
+        if (subject == null || subject.isBlank()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Missing Keycloak subject");
         }
-        if (owner <= 0) throw new ApiException(HttpStatus.FORBIDDEN, "Account not linked");
-        return owner;
+        return subject;
     }
 }

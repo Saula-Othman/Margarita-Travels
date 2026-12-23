@@ -18,7 +18,7 @@ public class HistoryController {
     public History history(@RequestHeader(value = "Authorization", required = false) String header,
                            @RequestParam(defaultValue = "0") int page,
                            @RequestParam(defaultValue = "20") int size) {
-        long owner = identity.owner(header);
+        String owner = identity.owner(header);
         var result = service.history(owner, page, size);
         return new History(result.getContent(), page, result.hasNext());
     }

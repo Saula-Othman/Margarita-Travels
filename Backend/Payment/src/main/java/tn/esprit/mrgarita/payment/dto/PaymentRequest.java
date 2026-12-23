@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.payment.dto;
 
+import java.util.UUID;
 import jakarta.validation.constraints.NotNull;
 import tn.esprit.mrgarita.payment.entity.PaymentMethod;
 
@@ -8,14 +9,14 @@ import tn.esprit.mrgarita.payment.entity.PaymentMethod;
  * from Booking, so a client cannot pay a wrong amount or for someone else.
  */
 public record PaymentRequest(
-        @NotNull Long bookingId,
+        @NotNull UUID bookingId,
         @NotNull PaymentMethod method,
         /** Simulation only, never stored. A card ending with 0000 is declined. */
         String cardNumber,
         @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(4) Integer installments,
         Integer installmentNumber, String currency
 ) {
-    public PaymentRequest(Long id,PaymentMethod method,String card){
+    public PaymentRequest(UUID id,PaymentMethod method,String card){
         this(id,method,card,null,null,null);
     }
 }

@@ -26,19 +26,19 @@ public class Checkout {
     private final EntityManager em;
     static final ZoneId TUNIS = ZoneId.of("Africa/Tunis");
 
-    public record Refund(long bookingId, BigDecimal paidTnd, int percent, BigDecimal creditTnd) {}
+    public record Refund(UUID bookingId, BigDecimal paidTnd, int percent, BigDecimal creditTnd) {}
 
-    public Schedule.Summary summary(long id,long owner) {
-        return schedules.findById(id).filter(p->p.userId==owner)
+    public Schedule.Summary summary(UUID id,String owner) {
+        return schedules.findById(id).filter(p->owner.equals(p.userId))
                 .orElseThrow(()->new ApiException(NOT_FOUND,"Unknown schedule")).summary(LocalDate.now(TUNIS));
     }
 
-    public BigDecimal balance(long owner) {
+    public BigDecimal balance(String owner) {
         Wallet w=em.find(Wallet.class,owner);
         return w==null ? BigDecimal.ZERO : w.balance;
     }
 
-    private Wallet wallet(long owner) {
+    private Wallet wallet(String owner) {
         Wallet w=em.find(Wallet.class,owner,LockModeType.PESSIMISTIC_WRITE);
         if(w==null){
             w=new Wallet();
@@ -49,9 +49,9 @@ public class Checkout {
     }
 
     @Transactional
-    public PaymentResponse pay(PaymentRequest req,long owner,String email) {
+    public PaymentResponse pay(PaymentRequest req,String owner,String email) {
         BookingDto booking=service.checkedBooking(req);
-        if(booking.userId()!=owner) throw new ApiException(NOT_FOUND,"Unknown booking");
+        if(!owner.equals(booking.userId())) throw new ApiException(NOT_FOUND,"Unknown booking");
         LocalDate today=LocalDate.now(TUNIS);
         Schedule p=schedules.findByBookingId(booking.id()).orElse(null);
         if(p==null){
@@ -69,7 +69,7 @@ public class Checkout {
             if(p.amount(1).signum()<=0 || (p.parts>1 && (p.departureDate==null || !p.departureDate.isAfter(p.due(p.parts)))))
                 throw new ApiException(CONFLICT,"Installments must precede the Booking departure date");
         }
-        if(p.userId!=owner || p.cancelledAt!=null || p.paid>=p.parts || p.total.compareTo(booking.totalPrice())!=0
+        if(!owner.equals(p.userId) || p.cancelledAt!=null || p.paid>=p.parts || p.total.compareTo(booking.totalPrice())!=0
                 || !Objects.equals(p.departureDate,booking.departureDate()) ||
                 (p.departureDate!=null && !p.departureDate.isAfter(today)))
             throw new ApiException(CONFLICT,"Schedule closed or booking changed");
@@ -108,7 +108,7 @@ public class Checkout {
         return result;
     }
 
-    public List<Notice.Item> messages(long owner) {
+    public List<Notice.Item> messages(String owner) {
         return notices.findTop100ByUserIdOrderByCreatedAtDesc(owner).stream().map(Notice::item).toList();
     }
 
@@ -125,13 +125,13 @@ public class Checkout {
         return new Refund(p.bookingId,paid,rate,paid.multiply(BigDecimal.valueOf(rate,2)).setScale(2,RoundingMode.HALF_UP));
     }
 
-    public Refund preview(long booking,long owner){
-        return preview(schedules.findById(booking).filter(p->p.userId==owner)
+    public Refund preview(UUID booking,String owner){
+        return preview(schedules.findById(booking).filter(p->owner.equals(p.userId))
                 .orElseThrow(()->new ApiException(NOT_FOUND,"Unknown schedule")));
     }
 
     @Transactional
-    public Refund cancel(long booking){
+    public Refund cancel(UUID booking){
         Schedule p=schedules.findByBookingId(booking).orElseThrow(()->new ApiException(NOT_FOUND,"Unknown schedule"));
         Refund refund=preview(p);
         p.cancelledAt=Instant.now();
