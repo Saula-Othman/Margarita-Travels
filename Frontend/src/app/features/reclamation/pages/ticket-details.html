@@ -1,0 +1,68 @@
+<div [class]="auth.isStaff() ? '' : 'container page'">
+  @if (ticket(); as t) {
+    <div class="column">
+      <a [routerLink]="back()" class="with-icon back"
+        ><app-icon name="arrow-left" [size]="18" />All claims</a
+      >
+      <div class="page-head">
+        <div>
+          <h1>{{ t.subject }}</h1>
+          <p>{{ t.userId | userName }}, booking {{ t.bookingId }}</p>
+        </div>
+        <div class="row">
+          <app-badge [status]="t.status" />
+          @if (auth.isStaff()) {
+            @if (t.status === 'CLOSED') {
+              <button type="button" class="btn btn-line" (click)="setStatus('IN_PROGRESS')">
+                Open again
+              </button>
+            } @else {
+              <button type="button" class="btn btn-line" (click)="setStatus('CLOSED')">
+                Close the claim
+              </button>
+            }
+          }
+        </div>
+      </div>
+
+      <ol class="messages" aria-label="Messages">
+        @for (m of t.messages; track m.id) {
+          <li [class.mine]="m.sender === me()">
+            <span class="small muted">{{
+              m.sender === me()
+                ? 'You'
+                : m.sender === 'AGENCY'
+                  ? 'Margarita Agency'
+                  : (t.userId | userName)
+            }}</span>
+            <p>{{ m.content }}</p>
+          </li>
+        }
+      </ol>
+
+      @if (t.status === 'CLOSED') {
+        <p class="muted">This claim is closed. Make a new one if you still have a problem.</p>
+      } @else {
+        <form class="form" (submit)="reply($event, box)">
+          <div class="field">
+            <label for="reply">Your answer</label>
+            <textarea id="reply" #box class="input"></textarea>
+          </div>
+          <div>
+            <button type="submit" class="btn">
+              <app-icon name="send" [size]="18" />Send the answer
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  } @else if (ticket() === null) {
+    <app-empty
+      icon="message-circle"
+      heading="This claim does not exist"
+      text="Open it from the list."
+    >
+      <a [routerLink]="back()" class="btn">See all claims</a>
+    </app-empty>
+  }
+</div>

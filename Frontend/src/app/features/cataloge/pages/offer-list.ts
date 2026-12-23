@@ -1,0 +1,136 @@
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  numberAttribute,
+  signal,
+} from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { debounceTime, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Empty } from '../../../shared/ui/empty';
+import { Icon } from '../../../shared/ui/icon';
+import { Pagination } from '../../../shared/ui/pagination';
+import { OFFER_TYPES, OfferFilters, OfferType, placeOf } from '../cataloge.models';
+import { OfferCard } from '../components/offer-card';
+import { DestinationService } from '../destination.service';
+import { OfferService } from '../offer.service';
+
+type Sort = 'recent' | 'cheap' | 'expensive';
+
+/** The filters live in the address bar, so a search can be shared or found again with the back button. */
+@Component({
+  selector: 'app-offer-list',
+  imports: [ReactiveFormsModule, OfferCard, Pagination, Empty, Icon],
+  templateUrl: './offer-list.html',
+  styleUrl: './offer-list.scss',
+})
+export class OfferList {
+  private readonly router = inject(Router);
+  private readonly offerService = inject(OfferService);
+
+  // query parameters, given by the router
+  readonly q = input<string>();
+  readonly type = input<OfferType>();
+  readonly destinationId = input<string>();
+  readonly maxPrice = input<string>();
+  readonly available = input<string>();
+
+  protected readonly types = OFFER_TYPES;
+  protected readonly pageSize = 9;
+  protected readonly filtersOpen = signal(false);
+  protected readonly destinations = toSignal(inject(DestinationService).list(), {
+    initialValue: [],
+  });
+
+  private readonly filters = computed<OfferFilters>(() => ({
+    q: this.q(),
+    type: this.type(),
+    destinationId: this.destinationId() ? numberAttribute(this.destinationId()) : undefined,
+    maxPrice: this.maxPrice() ? numberAttribute(this.maxPrice()) : undefined,
+    available: this.available() === 'true',
+  }));
+  /** undefined while loading */
+  private readonly results = toSignal(
+    toObservable(this.filters).pipe(switchMap((filters) => this.offerService.search(filters))),
+  );
+
+  protected readonly sort = signal<Sort>('recent');
+  protected readonly offers = computed(() => {
+    const offers = this.results();
+    if (!offers) {
+      return undefined;
+    }
+    const sort = this.sort();
+    return [...offers].sort((a, b) =>
+      sort === 'cheap'
+        ? a.price - b.price
+        : sort === 'expensive'
+          ? b.price - a.price
+          : b.createdAt.localeCompare(a.createdAt),
+    );
+  });
+  /** Goes back to page 1 when the results change. */
+  protected readonly page = linkedSignal({ source: this.offers, computation: () => 1 });
+  protected readonly visible = computed(() =>
+    this.offers()?.slice((this.page() - 1) * this.pageSize, this.page() * this.pageSize),
+  );
+
+  protected readonly heading = computed(() => {
+    const city = this.destinations().find((d) => d.id === this.filters().destinationId)?.city;
+    const type = this.types.find((t) => t.value === this.type());
+    const what = type ? `${type.label}s` : 'Offers';
+    return city ? `${what} ${placeOf(this.type(), city)}` : what;
+  });
+
+  protected readonly form = inject(FormBuilder).nonNullable.group({
+    q: '',
+    type: '',
+    destinationId: '',
+    maxPrice: '',
+    available: false,
+  });
+
+  constructor() {
+    // address bar to form
+    effect(() => {
+      this.form.setValue(
+        {
+          q: this.q() ?? '',
+          type: this.type() ?? '',
+          destinationId: this.destinationId() ?? '',
+          maxPrice: this.maxPrice() ?? '',
+          available: this.available() === 'true',
+        },
+        { emitEvent: false },
+      );
+    });
+    // form to address bar
+    this.form.valueChanges.pipe(debounceTime(250), takeUntilDestroyed()).subscribe(() => {
+      const { q, type, destinationId, maxPrice, available } = this.form.getRawValue();
+      this.router.navigate([], {
+        queryParams: {
+          q: q || null,
+          type: type || null,
+          destinationId: destinationId || null,
+          maxPrice: maxPrice || null,
+          available: available || null,
+        },
+        replaceUrl: true,
+      });
+    });
+  }
+
+  protected clear(): void {
+    this.router.navigate(['/offers']);
+  }
+
+  protected setSort(event: Event): void {
+    this.sort.set((event.target as HTMLSelectElement).value as Sort);
+  }
+}

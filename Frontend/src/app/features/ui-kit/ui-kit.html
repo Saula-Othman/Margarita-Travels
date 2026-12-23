@@ -1,0 +1,137 @@
+<div class="container page stack-lg">
+  <div>
+    <h1>UI kit</h1>
+    <p class="muted">
+      Shared parts for every module. Find each one in <code>src/app/shared/ui</code> and
+      <code>src/styles</code>.
+    </p>
+  </div>
+
+  <section>
+    <h2>Colors</h2>
+    <div class="swatches">
+      @for (c of colors; track c) {
+        <div>
+          <span [style.background]="'var(--' + c + ')'"></span><code>--{{ c }}</code>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2>Buttons</h2>
+    <div class="row">
+      <button type="button" class="btn btn-sun">.btn .btn-sun</button>
+      <button type="button" class="btn">.btn</button>
+      <button type="button" class="btn btn-line">.btn .btn-line</button>
+      <button type="button" class="btn btn-danger">.btn .btn-danger</button>
+      <button type="button" class="btn" disabled>disabled</button>
+      <button type="button" class="icon-btn" aria-label="Edit"><app-icon name="pencil" /></button>
+      <button type="button" class="btn-link">.btn-link</button>
+    </div>
+    <p class="small muted">
+      Use the orange button once per page, for the main action: book, pay, search.
+    </p>
+  </section>
+
+  <section>
+    <h2>Form</h2>
+    <div class="panel form">
+      <div class="form-row">
+        <div class="field"><label for="k1">Label</label><input id="k1" class="input" /></div>
+        <div class="field">
+          <label for="k2">List</label
+          ><select id="k2" class="input">
+            <option>Choice</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="k3">Field with an error</label
+        ><input id="k3" class="input ng-invalid ng-touched" /><span class="error"
+          >Say how to fix it.</span
+        >
+      </div>
+      <app-rating-input [(value)]="rating" />
+    </div>
+  </section>
+
+  <section>
+    <h2>Status and rating</h2>
+    <div class="row">
+      @for (s of statuses; track s) {
+        <app-badge [status]="s" />
+      }
+      <app-stars [value]="4" />
+    </div>
+  </section>
+
+  <section>
+    <h2>Messages and popups</h2>
+    <div class="row">
+      <button type="button" class="btn btn-line" (click)="toast.success('Offer saved')">
+        Success message
+      </button>
+      <button type="button" class="btn btn-line" (click)="toast.error('Only 2 seats left.')">
+        Error message
+      </button>
+      <button type="button" class="btn btn-line" (click)="modalOpen.set(true)">Popup</button>
+      <button type="button" class="btn btn-line" (click)="confirmOpen.set(true)">
+        Confirmation
+      </button>
+    </div>
+    <app-modal heading="Popup" [open]="modalOpen()" (closed)="modalOpen.set(false)"
+      ><p>Put a form here.</p></app-modal
+    >
+    <app-confirm
+      heading="Delete this offer?"
+      text="You cannot undo this."
+      action="Delete the offer"
+      [open]="confirmOpen()"
+      (confirmed)="confirmOpen.set(false)"
+      (cancelled)="confirmOpen.set(false)"
+    />
+  </section>
+
+  <section>
+    <h2>Ticket</h2>
+    <article class="ticket">
+      <div>
+        <h3>.ticket</h3>
+        <p class="muted">Main part. Used for trips and bookings.</p>
+      </div>
+      <div class="stub"><span class="price">.stub</span></div>
+    </article>
+  </section>
+
+  <section>
+    <h2>Empty list and pages</h2>
+    <app-empty heading="Nothing here yet" text="Say what will appear, and give the next action."
+      ><button type="button" class="btn">Next action</button></app-empty
+    >
+    <app-pagination [total]="40" [pageSize]="10" [(page)]="page" />
+  </section>
+
+  <section>
+    <h2>Destination pictures</h2>
+    <div class="scenes">
+      @for (c of cities; track c) {
+        <figure>
+          <div><app-scene [city]="c" /></div>
+          <figcaption>{{ c }}</figcaption>
+        </figure>
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2>Icons</h2>
+    <div class="icons">
+      @for (i of icons; track i) {
+        <div>
+          <app-icon [name]="i" [size]="24" /><code>{{ i }}</code>
+        </div>
+      }
+    </div>
+  </section>
+</div>

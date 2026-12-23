@@ -1,0 +1,40 @@
+.column {
+  max-width: 46rem;
+}
+
+.back {
+  min-height: 2.75rem;
+}
+
+.messages {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+
+  li {
+    justify-self: start;
+    max-width: 85%;
+  }
+
+  p {
+    margin-top: 0.25rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 2px var(--r-panel) var(--r-panel) var(--r-panel);
+    background: var(--white);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .mine {
+    justify-self: end;
+    text-align: right;
+
+    p {
+      border-color: transparent;
+      border-radius: var(--r-panel) 2px var(--r-panel) var(--r-panel);
+      background: var(--sky-pale);
+      text-align: left;
+    }
+  }
+}

@@ -1,0 +1,131 @@
+<div class="page-head">
+  <h1>Offers</h1>
+  <button type="button" class="btn" (click)="add()"><app-icon name="plus" />Add an offer</button>
+</div>
+
+<div class="stack">
+  <div class="field" style="max-width: 22rem">
+    <label for="search">Search by title or city</label>
+    <input id="search" class="input" type="search" #search (input)="query.set(search.value)" />
+  </div>
+
+  <div class="panel panel-flush table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Type</th>
+          <th>Destination</th>
+          <th class="num">Price</th>
+          <th>Seats</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (offer of visible(); track offer.id) {
+          <tr>
+            <td class="wrap">
+              <strong>{{ offer.title }}</strong>
+            </td>
+            <td>{{ labelOf(offer.type) }}</td>
+            <td>{{ offer.destination.city }}</td>
+            <td class="num">{{ offer.price | tnd }}</td>
+            <td><app-seats-left [seats]="offer.availableSeats" /></td>
+            <td class="actions">
+              <button
+                type="button"
+                class="icon-btn"
+                [attr.aria-label]="'Edit ' + offer.title"
+                (click)="edit(offer)"
+              >
+                <app-icon name="pencil" />
+              </button>
+              <button
+                type="button"
+                class="icon-btn danger"
+                [attr.aria-label]="'Delete ' + offer.title"
+                (click)="toDelete.set(offer)"
+              >
+                <app-icon name="trash-2" />
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="muted">No offer found.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+<app-pagination [total]="found().length" [pageSize]="pageSize" [(page)]="page" />
+
+<app-modal
+  [heading]="editing() ? 'Edit the offer' : 'Add an offer'"
+  [open]="formOpen()"
+  (closed)="formOpen.set(false)"
+>
+  <form class="form" [formGroup]="form" (ngSubmit)="save()">
+    <div class="field">
+      <label for="title">Title</label>
+      <input id="title" class="input" formControlName="title" />
+      @if (form.controls.title.touched && form.controls.title.invalid) {
+        <span class="error">Write a title.</span>
+      }
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="type">Type</label>
+        <select id="type" class="input" formControlName="type">
+          @for (t of types; track t.value) {
+            <option [value]="t.value">{{ t.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="destination">Destination</label>
+        <select id="destination" class="input" formControlName="destinationId">
+          <option [value]="0" disabled>Choose a city</option>
+          @for (d of destinations(); track d.id) {
+            <option [value]="d.id">{{ d.city }}</option>
+          }
+        </select>
+        @if (form.controls.destinationId.touched && form.controls.destinationId.invalid) {
+          <span class="error">Choose a destination.</span>
+        }
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="price">Price for one person (TND)</label>
+        <input id="price" class="input" type="number" min="1" formControlName="price" />
+        @if (form.controls.price.touched && form.controls.price.invalid) {
+          <span class="error">The price must be above 0.</span>
+        }
+      </div>
+      <div class="field">
+        <label for="seats">Available seats</label>
+        <input id="seats" class="input" type="number" min="0" formControlName="availableSeats" />
+        @if (form.controls.availableSeats.touched && form.controls.availableSeats.invalid) {
+          <span class="error">Use 0 or more.</span>
+        }
+      </div>
+    </div>
+    <div class="row">
+      <button type="submit" class="btn">
+        {{ editing() ? 'Save the offer' : 'Add the offer' }}
+      </button>
+      <button type="button" class="btn btn-line" (click)="formOpen.set(false)">Cancel</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-confirm
+  heading="Delete this offer?"
+  [text]="'“' + toDelete()?.title + '” will no longer be on the site. You cannot undo this.'"
+  action="Delete the offer"
+  [open]="!!toDelete()"
+  (confirmed)="remove()"
+  (cancelled)="toDelete.set(null)"
+/>

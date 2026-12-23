@@ -1,0 +1,40 @@
+<aside [class.open]="menuOpen()">
+  <div class="top">
+    <a routerLink="/admin" class="home" aria-label="Margarita, dashboard"><app-logo /></a>
+    <button
+      type="button"
+      class="burger"
+      aria-controls="admin-menu"
+      [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'"
+      (click)="menuOpen.set(!menuOpen())"
+    >
+      <app-icon [name]="menuOpen() ? 'x' : 'menu'" [size]="24" />
+    </button>
+  </div>
+
+  <div id="admin-menu" class="menu">
+    <p class="panel-name">{{ auth.panel().label }}</p>
+    <nav aria-label="Back office">
+      @for (link of links(); track link.path) {
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: link.path === '/admin' }"
+          ariaCurrentWhenActive="page"
+        >
+          <app-icon [name]="link.icon" />{{ link.label }}
+        </a>
+      }
+    </nav>
+    <div class="bottom">
+      <a routerLink="/"><app-icon name="globe" />See the site</a>
+      <button type="button" (click)="signOut()"><app-icon name="log-out" />Sign out</button>
+      <p class="small">{{ auth.user()?.email }}</p>
+    </div>
+  </div>
+</aside>
+
+<main>
+  <router-outlet />
+</main>

@@ -1,0 +1,56 @@
+<div class="page-head"><h1>Payments</h1></div>
+
+<div class="panel panel-flush table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Client</th>
+        <th>Booking</th>
+        <th>Paid by</th>
+        <th class="num">Amount</th>
+        <th>Status</th>
+        <th><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (p of payments(); track p.id) {
+        <tr>
+          <td>
+            <strong>{{ p.userId | userName }}</strong>
+          </td>
+          <td>{{ p.bookingId }}</td>
+          <td>{{ labelOf(p.method) }}</td>
+          <td class="num">{{ p.amount | tnd }}</td>
+          <td><app-badge [status]="p.status" /></td>
+          <td class="actions">
+            @if (p.status === 'PAID') {
+              <button
+                type="button"
+                class="btn-link"
+                [attr.aria-label]="'Refund payment ' + p.id"
+                (click)="toRefund.set(p)"
+              >
+                Refund
+              </button>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-confirm
+  heading="Refund this payment?"
+  [text]="
+    (toRefund()?.amount | tnd) +
+    ' go back to ' +
+    (toRefund()?.userId ?? '' | userName) +
+    '. You cannot undo this.'
+  "
+  action="Refund the payment"
+  keep="Do not refund"
+  [open]="!!toRefund()"
+  (confirmed)="refund()"
+  (cancelled)="toRefund.set(null)"
+/>

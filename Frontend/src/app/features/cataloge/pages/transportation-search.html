@@ -1,0 +1,83 @@
+<div class="container page">
+  <div class="page-head">
+    <div>
+      <h1>Transport</h1>
+      <p>Planes, trains, buses and ferries between our destinations.</p>
+    </div>
+  </div>
+
+  <form class="panel filters" aria-label="Search transport" (submit)="$event.preventDefault()">
+    <div class="field">
+      <label for="from">From</label>
+      <select id="from" class="input" (change)="set('departureId', valueOf($event))">
+        <option value="">Anywhere</option>
+        @for (d of destinations(); track d.id) {
+          <option [value]="d.id" [selected]="departureId() === '' + d.id">{{ d.city }}</option>
+        }
+      </select>
+    </div>
+    <button type="button" class="icon-btn" aria-label="Swap departure and arrival" (click)="swap()">
+      <app-icon name="arrow-right-left" />
+    </button>
+    <div class="field">
+      <label for="to">To</label>
+      <select id="to" class="input" (change)="set('arrivalId', valueOf($event))">
+        <option value="">Anywhere</option>
+        @for (d of destinations(); track d.id) {
+          <option [value]="d.id" [selected]="arrivalId() === '' + d.id">{{ d.city }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="date">Leaving on or after</label>
+      <input
+        id="date"
+        class="input"
+        type="date"
+        [min]="today"
+        [value]="date() ?? ''"
+        (change)="set('date', valueOf($event))"
+      />
+    </div>
+    <div class="field">
+      <label for="mode">Transport</label>
+      <select id="mode" class="input" (change)="set('mode', valueOf($event))">
+        <option value="">All</option>
+        @for (m of modes; track m.value) {
+          <option [value]="m.value" [selected]="mode() === m.value">{{ m.label }}</option>
+        }
+      </select>
+    </div>
+  </form>
+
+  @if (trips(); as list) {
+    @if (list.length) {
+      <div class="row between count">
+        <p class="muted" aria-live="polite">
+          {{ list.length }} {{ list.length === 1 ? 'trip' : 'trips' }}, earliest first
+        </p>
+        <label class="row"
+          ><input
+            type="checkbox"
+            [checked]="onlyAvailable()"
+            (change)="onlyAvailable.set(!onlyAvailable())"
+          />Hide full trips</label
+        >
+      </div>
+      <div class="stack">
+        @for (trip of list; track trip.id) {
+          <app-transportation-row [trip]="trip" />
+        }
+      </div>
+    } @else {
+      <app-empty
+        class="count"
+        icon="bus"
+        heading="No trip for this search"
+        text="Try an earlier date, or remove the departure city."
+      >
+        <button type="button" class="btn" (click)="clear()">Clear the search</button>
+      </app-empty>
+    }
+  }
+</div>

@@ -1,0 +1,90 @@
+<div class="container page">
+  @if (data(); as data) {
+    <div class="page-head"><h1>Payment</h1></div>
+
+    <div class="split">
+      <div class="stack-lg">
+        <fieldset>
+          <legend><h2>How do you want to pay?</h2></legend>
+          <div class="stack">
+            @for (m of methods; track m.value) {
+              <label class="panel method" [class.on]="method() === m.value">
+                <input
+                  type="radio"
+                  name="method"
+                  [value]="m.value"
+                  [checked]="method() === m.value"
+                  (change)="method.set(m.value)"
+                />
+                <span
+                  ><strong>{{ m.label }}</strong
+                  ><span class="muted">{{ m.help }}</span></span
+                >
+              </label>
+            }
+          </div>
+          <p class="small muted note">
+            Demo of a student project: no money is taken, and you never have to type a card number.
+          </p>
+        </fieldset>
+
+        <form (submit)="applyPromo($event, code.value)">
+          <h2>Promo code</h2>
+          <div class="row promo">
+            <label for="code" class="sr-only">Promo code</label>
+            <input id="code" #code class="input" placeholder="SEA10" autocomplete="off" />
+            <button type="submit" class="btn btn-line">Apply the code</button>
+          </div>
+          <div aria-live="polite">
+            @if (promo(); as p) {
+              <p class="good with-icon">
+                <app-icon name="circle-check" />{{ p.code }} takes {{ p.discountPct }}% off.
+              </p>
+            }
+            @if (promoError()) {
+              <p class="error">{{ promoError() }}</p>
+            }
+          </div>
+        </form>
+      </div>
+
+      <aside class="panel stack">
+        <div>
+          <h2>{{ data.offer.title }}</h2>
+          <p class="muted">
+            {{ data.offer.destination.city }}, {{ data.booking.travelers.length }}
+            {{ data.booking.travelers.length === 1 ? 'traveler' : 'travelers' }}
+          </p>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Price</dt>
+            <dd>{{ data.booking.totalPrice | tnd }}</dd>
+          </div>
+          @if (promo(); as p) {
+            <div class="good">
+              <dt>{{ p.code }}</dt>
+              <dd>−{{ discount() | tnd }}</dd>
+            </div>
+          }
+          <div class="total">
+            <dt>To pay</dt>
+            <dd class="price">{{ total() | tnd }}</dd>
+          </div>
+        </dl>
+        <button type="button" class="btn btn-sun btn-block" [disabled]="sending()" (click)="pay()">
+          Pay {{ total() | tnd }}
+        </button>
+        <a routerLink="/bookings">Pay later</a>
+      </aside>
+    </div>
+  } @else if (data() === null) {
+    <app-empty
+      icon="credit-card"
+      heading="Nothing to pay here"
+      text="This booking is already paid, cancelled, or does not exist."
+    >
+      <a routerLink="/bookings" class="btn">See my bookings</a>
+    </app-empty>
+  }
+</div>

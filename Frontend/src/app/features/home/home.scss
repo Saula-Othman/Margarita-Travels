@@ -1,0 +1,114 @@
+.hero {
+  position: relative;
+  height: clamp(33rem, 78vh, 42rem);
+  overflow: hidden;
+  background: #a9ddf5;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+}
+
+/* on phones, the drawing starts under the text */
+@media (max-width: 699px) {
+  .art {
+    top: 6.5rem;
+  }
+}
+
+.words {
+  position: relative;
+  padding-top: clamp(2rem, 7vw, 5.5rem);
+
+  h1 {
+    font-size: var(--text-3xl);
+    line-height: 1.06;
+    letter-spacing: -0.03em;
+  }
+
+  h1 span {
+    display: inline-block;
+  }
+
+  p {
+    max-width: 34ch;
+    margin-top: 1rem;
+    font-size: var(--text-lg);
+  }
+}
+
+.search {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  margin-top: -5.5rem;
+}
+
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.875rem;
+    border-radius: var(--r-control);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--mist);
+    }
+
+    &.on {
+      background: var(--ink);
+      color: var(--white);
+    }
+
+    &:has(:focus-visible) {
+      outline: 3px solid var(--sky);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.fields {
+  display: grid;
+  gap: 1rem;
+
+  @media (min-width: 760px) {
+    grid-template-columns: 1.4fr 1fr auto;
+    align-items: end;
+  }
+}
+
+.block {
+  padding-top: clamp(3.5rem, 8vw, 6rem);
+}
+
+.posters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+
+  @media (min-width: 860px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.points {
+  margin-top: clamp(3.5rem, 8vw, 6rem);
+  padding-block: 2.5rem;
+  background: var(--sun-pale);
+
+  p {
+    margin-top: 0.375rem;
+  }
+}

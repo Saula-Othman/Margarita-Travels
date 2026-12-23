@@ -1,0 +1,117 @@
+<div class="container page">
+  <div class="page-head">
+    <h1>My bookings</h1>
+    @if (rows()?.length) {
+      <label class="row">
+        <span class="small muted">Show</span>
+        <select class="input filter" [value]="status()" (change)="setStatus($event)">
+          <option value="">All bookings</option>
+          @for (s of statuses; track s.value) {
+            <option [value]="s.value">{{ s.label }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  @if (visible(); as list) {
+    <div class="stack">
+      @for (row of list; track row.booking.id) {
+        <article class="ticket">
+          <div class="stack main">
+            <div class="row between">
+              <app-badge [status]="row.booking.status" />
+              <span class="small muted">Booking {{ row.booking.id }}</span>
+            </div>
+            <div>
+              <h2>
+                <a [routerLink]="['/bookings', row.booking.id]">{{
+                  row.offer?.title ?? 'Offer removed from the site'
+                }}</a>
+              </h2>
+              @if (row.offer; as offer) {
+                <p class="muted">{{ offer.destination.city }}, {{ offer.destination.country }}</p>
+              }
+            </div>
+            <p>
+              <span class="muted">Starts on</span> {{ row.booking.startDate | date: 'd MMMM y' }}
+            </p>
+            <p><span class="muted">For</span> {{ row.names }}</p>
+          </div>
+          <div class="stub">
+            <span class="price">{{ row.booking.totalPrice | tnd }}</span>
+            @switch (row.booking.status) {
+              @case ('PENDING') {
+                <a [routerLink]="['/checkout', row.booking.id]" class="btn btn-sun btn-block"
+                  >Pay now</a
+                >
+                <button type="button" class="btn-link" (click)="toCancel.set(row.booking)">
+                  Cancel booking
+                </button>
+              }
+              @case ('CONFIRMED') {
+                @if (row.invoiceId) {
+                  <a [routerLink]="['/invoices', row.invoiceId]" class="btn btn-line btn-block"
+                    >See the invoice</a
+                  >
+                }
+                <a routerLink="/claims" [queryParams]="{ bookingId: row.booking.id }"
+                  >Make a claim</a
+                >
+                <button type="button" class="btn-link" (click)="toCancel.set(row.booking)">
+                  Cancel booking
+                </button>
+              }
+              @case ('COMPLETED') {
+                <a
+                  [routerLink]="['/offers', row.booking.offerId]"
+                  fragment="reviews"
+                  class="btn btn-line btn-block"
+                  >Write a review</a
+                >
+                @if (row.invoiceId) {
+                  <a [routerLink]="['/invoices', row.invoiceId]">See the invoice</a>
+                }
+                <a routerLink="/claims" [queryParams]="{ bookingId: row.booking.id }"
+                  >Make a claim</a
+                >
+              }
+              @case ('CANCELLED') {
+                @if (row.booking.refundAmount) {
+                  <span class="small">Refund: {{ row.booking.refundAmount | tnd }}</span>
+                }
+              }
+            }
+            <a [routerLink]="['/bookings', row.booking.id]">See the details</a>
+          </div>
+        </article>
+      } @empty {
+        @if (rows()?.length) {
+          <app-empty
+            icon="ticket"
+            heading="No booking with this status"
+            text="Your other bookings are still there."
+          >
+            <button type="button" class="btn" (click)="status.set('')">Show all bookings</button>
+          </app-empty>
+        } @else {
+          <app-empty
+            icon="ticket"
+            heading="You have no booking yet"
+            text="Your trips will be here, with their invoices."
+          >
+            <a routerLink="/offers" class="btn">Find an offer</a>
+          </app-empty>
+        }
+      }
+    </div>
+  }
+</div>
+
+<app-cancel-booking
+  [booking]="toCancel()"
+  [policies]="policies()"
+  [paid]="paid()"
+  (closed)="toCancel.set(null)"
+  (done)="load()"
+/>

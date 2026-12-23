@@ -1,0 +1,116 @@
+# Margarita Agency: frontend
+
+Angular 21 app for the whole team: a client site and a back office for agents and admins.
+
+## Start
+
+You need Node.js 20.19, 22.12, or 24 and newer (check with `node -v`).
+
+```
+docker compose up -d keycloak      (from the root of the repo, for the sign-in)
+cd Frontend
+npm install
+npm start
+```
+
+Open http://localhost:4200. Only Keycloak is needed: the pages still work with sample data, not with the microservices.
+
+| Username | Password | Opens |
+|---|---|---|
+| `client1` | `client1` | My bookings |
+| `agent1` | `agent1` | Agent panel |
+| `admin1` | `admin1` | Admin panel (agent pages, plus users and promo codes) |
+
+"Create an account" opens the Keycloak page. A new account is always a client. To make an agent, give the role `AGENT` to the user in http://localhost:8180 (realm `margarita`, Users, Role mapping).
+
+If `client1` has no booking in the list, Keycloak still has the old users: run `docker compose up -d --force-recreate keycloak`. This deletes the accounts created by hand.
+
+| Command | What it does |
+|---|---|
+| `npm start` | Runs the app and reloads it when you save a file |
+| `npm test` | Runs the tests |
+| `npm run build` | Builds the final version in `dist/` |
+
+## Where is my module?
+
+Each member works only in their own folder in `src/app/features`.
+
+| Module | Folder | Client pages | Back office pages |
+|---|---|---|---|
+| Cataloge (Othman) | `cataloge` | `/offers`, `/offers/:id`, `/transport` | `/admin/offers`, `/admin/destinations`, `/admin/transport` |
+| Booking (Aziz) | `booking` | `/bookings`, `/bookings/new/:offerId` | none |
+| Payment (Omaima) | `payment` | `/checkout/:bookingId`, `/invoices/:id` | `/admin/payments` |
+| Reviews (Mohamed H.) | `reviews` | inside `/offers/:id` | `/admin/reviews` |
+| Reclamation (Bilel) | `reclamation` | `/claims`, `/claims/:id` | `/admin/claims` |
+| Loyalty (Mohamed Salah) | `loyalty` | `/points` | `/admin/promos` (admin) |
+| User (everyone) | `user` | `/sign-in`, `/profile` | `/admin/users` (admin) |
+
+In each folder:
+
+```
+booking/
+  booking.models.ts    types, the same as the JSON of the API
+  booking.service.ts   the calls to the API (sample data for now)
+  booking.routes.ts    addresses of the pages
+  pages/  admin/       the pages
+```
+
+Shared by everyone (tell the team before you change it):
+
+```
+src/app/core/       sign-in, protection by role, sample data
+src/app/layouts/    header, footer, back office menu
+src/app/shared/ui/  popup, message, badge, stars, pagination, icons, pictures
+src/styles/         colors, fonts, buttons, forms, tables
+```
+
+**Open http://localhost:4200/ui-kit to see every shared part.** Reuse them, so all modules look the same.
+
+## Rules for the design
+
+- Colors and sizes come from `src/styles/_tokens.scss`. Never write a color like `#0369a1` in a page.
+- Orange button (`btn btn-sun`): once per page, for the main action only.
+- A button says what it does: "Save the offer", not "Submit".
+- Ask before deleting, with `<app-confirm>`.
+- `offer-admin` is the model for a back office page: table, search, form in a popup, confirmation.
+- The pictures of the cities are drawings in `shared/ui/scene.html`. A new city gets one automatically. To use a photo: `<app-scene [city]="city" [photo]="url" />`.
+
+## Connect my module to the real API
+
+In your service, inject `HttpClient` and replace the body of each method. The address is written above it:
+
+```ts
+// before
+/** GET /cataloge/offers/{id} */
+get(id: number): Observable<Offer> {
+  const offer = this.db.offers.find((o) => o.id === id);
+  return offer ? respond(offer) : fail(404, `Offer ${id} not found`);
+}
+
+// after
+get(id: number): Observable<Offer> {
+  return this.http.get<Offer>(`http://localhost:8080/cataloge/offers/${id}`);
+}
+```
+
+The pages do not change, except for error messages: `HttpClient` puts our JSON error in `error.error`, so the text is `error.error.message`.
+
+For the team, before that:
+
+- **Gateway:** allow the calls from `http://localhost:4200` (CORS), and make `GET` public for destinations and transportations.
+- **Token:** send the Keycloak token with every call (HTTP interceptor), and renew it before it ends (5 minutes).
+- **Security:** hiding a page is not a protection. Each service must check the role and the owner. For example, a client must not open the invoice of someone else.
+
+## Missing in the API contract
+
+These pages need endpoints that are not in `Documentation/API-Contracts.md` yet:
+
+| Module | Endpoint | Page |
+|---|---|---|
+| Booking | `GET /bookings/me` | My bookings |
+| Payment | `GET /payments` (staff), `GET /payments/me` | Refunds, invoice link in My bookings |
+| Payment | `promoCode` in the body of `POST /payments` | Checkout |
+| Reviews | `GET /reviews` (staff) | Moderation |
+| Reviews | name of the author in each review | Offer page |
+| Reclamation | `GET /tickets` (own tickets, or all for staff) | Claims |
+| Loyalty | `GET /promos` (admin) | Promo codes |

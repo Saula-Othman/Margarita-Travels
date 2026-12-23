@@ -1,0 +1,56 @@
+<div class="container page">
+  <div style="max-width: 40rem">
+    <div class="page-head"><h1>My profile</h1></div>
+    @if (profile(); as p) {
+      <form class="panel form" [formGroup]="form" (ngSubmit)="save()">
+        <div class="form-row">
+          <div class="field">
+            <label for="first">First name</label>
+            <input id="first" class="input" formControlName="firstName" autocomplete="given-name" />
+            @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+              <span class="error">Write your first name.</span>
+            }
+          </div>
+          <div class="field">
+            <label for="last">Last name</label>
+            <input id="last" class="input" formControlName="lastName" autocomplete="family-name" />
+            @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
+              <span class="error">Write your last name.</span>
+            }
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Email</span>
+          <span>{{ p.email }}</span>
+          <span class="small muted"
+            >You change your email and password in your account settings.</span
+          >
+        </div>
+        <div class="field">
+          <label for="phone">Phone</label>
+          <input
+            id="phone"
+            class="input"
+            type="tel"
+            formControlName="phone"
+            autocomplete="tel"
+            placeholder="+216 20 123 456"
+          />
+          @if (form.controls.phone.touched && form.controls.phone.invalid) {
+            <span class="error">Use 8 to 20 digits. You can start with +216.</span>
+          }
+        </div>
+        <div class="field">
+          <label for="address">Address</label>
+          <input
+            id="address"
+            class="input"
+            formControlName="address"
+            autocomplete="street-address"
+          />
+        </div>
+        <div><button type="submit" class="btn">Save my profile</button></div>
+      </form>
+    }
+  </div>
+</div>

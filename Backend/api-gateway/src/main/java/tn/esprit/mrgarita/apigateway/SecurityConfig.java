@@ -42,6 +42,10 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, "/cataloge/**").hasAnyRole("AGENT", "ADMIN")
                         .pathMatchers(HttpMethod.PUT, "/cataloge/**").hasAnyRole("AGENT", "ADMIN")
                         .pathMatchers(HttpMethod.DELETE, "/cataloge/**").hasAnyRole("AGENT", "ADMIN")
+                        // users: everyone sees their own profile, agents read one user, admins list them
+                        .pathMatchers("/user/users/me").authenticated()
+                        .pathMatchers(HttpMethod.GET, "/user/users").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.GET, "/user/users/*").hasAnyRole("AGENT", "ADMIN")
                         // admins create promo codes
                         .pathMatchers(HttpMethod.POST, "/loyalty-promotions/promos").hasRole("ADMIN")
                         // everything else needs a valid token
