@@ -193,7 +193,7 @@ public class BookingService {
         OfferResponse offer;
         try {
             offer = catalogueClient.getOffer(offerId,seats);
-        } catch (FeignException.NotFound ex) {
+        } catch (FeignException.NotFound | FeignException.BadRequest ex) {
             throw new OfferUnavailableException("Offer not found: " + offerId);
         }
         if (!offer.available()) {
