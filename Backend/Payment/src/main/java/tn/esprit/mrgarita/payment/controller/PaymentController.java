@@ -58,7 +58,7 @@ public class PaymentController {
     }
 
     @GetMapping("/plans/{booking}/refund")
-    public Checkout.Refund preview(@PathVariable UUID booking){return checkout.preview(booking,owner());}
+    public Checkout.Refund refundResult(@PathVariable UUID booking){return checkout.refundResult(booking,owner());}
 
     @PostMapping("/plans/{booking}/cancel")
     public Checkout.Refund cancel(@PathVariable UUID booking){

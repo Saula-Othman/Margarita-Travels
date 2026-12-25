@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.*;
 import java.time.*;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import tn.esprit.mrgarita.payment.dto.*;
 import tn.esprit.mrgarita.payment.entity.*;
@@ -112,54 +111,82 @@ public class Checkout {
         return notices.findTop100ByUserIdOrderByCreatedAtDesc(owner).stream().map(Notice::item).toList();
     }
 
-    public static int percent(long days){return days>30?100:days>=15?75:days>=7?50:0;}
-
-    private Refund preview(Schedule p){
-        if(p.cancelledAt!=null || p.paid==0 || p.departureDate==null)
-            throw new ApiException(CONFLICT,"Missing departure, unpaid or already cancelled");
-        LocalDate today=LocalDate.now(TUNIS);
-        long days=ChronoUnit.DAYS.between(today,p.departureDate);
-        if(days<=0)throw new ApiException(CONFLICT,"Departure passed");
-        int rate=percent(days);
-        BigDecimal paid=p.summary(today).paidTnd();
-        return new Refund(p.bookingId,paid,rate,paid.multiply(BigDecimal.valueOf(rate,2)).setScale(2,RoundingMode.HALF_UP));
+    private Refund calculate(UUID booking, List<Payment> rows, int percent) {
+        BigDecimal paid = rows.stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal credit = paid.multiply(BigDecimal.valueOf(percent, 2)).setScale(2, RoundingMode.HALF_UP);
+        return new Refund(booking, paid, percent, credit);
     }
 
-    public Refund preview(UUID booking,String owner){
-        return preview(schedules.findById(booking).filter(p->owner.equals(p.userId))
-                .orElseThrow(()->new ApiException(NOT_FOUND,"Unknown schedule")));
+    public Refund refundResult(UUID booking, String owner) {
+        Schedule plan = schedules.findById(booking).filter(p -> owner.equals(p.userId))
+                .orElseThrow(() -> new ApiException(NOT_FOUND, "Unknown schedule"));
+        if (plan.refundPercent == null) {
+            throw new ApiException(CONFLICT, "No refund decision recorded");
+        }
+        return new Refund(booking, plan.summary(LocalDate.now(TUNIS)).paidTnd(), plan.refundPercent, plan.credited);
     }
 
     @Transactional
-    public Refund cancel(UUID booking){
-        Schedule p=schedules.findByBookingId(booking).orElseThrow(()->new ApiException(NOT_FOUND,"Unknown schedule"));
-        Refund refund=preview(p);
-        p.cancelledAt=Instant.now();
-        p.credited=refund.creditTnd();
-        Wallet w=wallet(p.userId);
-        w.balance=w.balance.add(p.credited);
-        var rows=payments.findByBookingIdAndStatusOrderByIdAsc(booking,PaymentStatus.COMPLETED);
-        if(rows.size()!=p.paid)throw new ApiException(CONFLICT,"Inconsistent payments");
-        BigDecimal left=p.credited;
-        for(int i=0;i<rows.size();i++){
-            Payment row=rows.get(i);
-            var credit=i==rows.size()-1?left:row.getAmount().multiply(BigDecimal.valueOf(refund.percent(),2)).setScale(2,RoundingMode.DOWN);
-            left=left.subtract(credit);
-            row.setRefundAmount(credit);
-            row.setRefundedAt(p.cancelledAt);
-            row.setStatus(refund.percent()==100?PaymentStatus.REFUNDED:PaymentStatus.CANCELLED);
+    public void onCancellation(UUID booking, String owner, int percent) {
+        if (owner == null || owner.isBlank() || percent < 0 || percent > 100) {
+            throw new IllegalArgumentException("Invalid booking cancellation");
         }
-        return refund;
+        applyRefund(booking, owner, percent);
     }
 
     @Transactional
-    public PaymentResponse refundByPayment(long id){
-        Payment payment=payments.findById(id).orElseThrow(()->new ApiException(NOT_FOUND,"Payment not found"));
-        if(payment.getStatus()!=PaymentStatus.COMPLETED)throw new ApiException(CONFLICT,"Payment not completed");
-        if(schedules.existsById(payment.getBookingId())){
-            cancel(payment.getBookingId());
-            return PaymentResponse.from(payment);
+    public Refund cancel(UUID booking) {
+        return applyRefund(booking, null, 100)
+                .orElseThrow(() -> new ApiException(CONFLICT, "Already cancelled or unpaid"));
+    }
+
+    // Serialize with installment payments. For legacy payments without a plan, lock the rows themselves.
+    private Optional<Refund> applyRefund(UUID booking, String expectedOwner, int percent) {
+        Schedule plan = schedules.findByBookingId(booking).orElse(null);
+        if (plan != null && plan.cancelledAt != null) return Optional.empty();
+        var rows = payments.lockCompleted(booking, PaymentStatus.COMPLETED);
+        if (rows.isEmpty()) return Optional.empty();
+        String owner = rows.get(0).getUserId();
+        if (expectedOwner != null && !expectedOwner.equals(owner)) return Optional.empty();
+        if ((plan != null && (!owner.equals(plan.userId) || plan.paid != rows.size()))
+                || rows.stream().anyMatch(row -> !owner.equals(row.getUserId()))) {
+            throw new ApiException(CONFLICT, "Inconsistent booking payments");
         }
-        return service.refund(id);
+
+        Refund refund = calculate(booking, rows, percent);
+        Instant now = Instant.now();
+        if (plan != null) {
+            plan.cancelledAt = now;
+            plan.credited = refund.creditTnd();
+            plan.refundPercent = percent;
+        }
+        // Round cumulative amounts so the sum of row credits matches the total to the cent.
+        BigDecimal paid = BigDecimal.ZERO;
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (Payment row : rows) {
+            paid = paid.add(row.getAmount());
+            BigDecimal cumulative = paid.multiply(BigDecimal.valueOf(percent, 2)).setScale(2, RoundingMode.HALF_UP);
+            row.setRefundAmount(cumulative.subtract(allocated));
+            allocated = cumulative;
+            row.setRefundedAt(now);
+            row.setStatus(percent == 100 ? PaymentStatus.REFUNDED : PaymentStatus.CANCELLED);
+        }
+        if (refund.creditTnd().signum() > 0) {
+            Wallet wallet = wallet(owner);
+            wallet.balance = wallet.balance.add(refund.creditTnd());
+            service.recordRefund(booking);
+        }
+        return Optional.of(refund);
+    }
+
+    @Transactional
+    public PaymentResponse refundByPayment(long id) {
+        Payment payment = payments.findById(id)
+                .orElseThrow(() -> new ApiException(NOT_FOUND, "Payment not found"));
+        if (payment.getStatus() != PaymentStatus.COMPLETED) {
+            throw new ApiException(CONFLICT, "Payment not completed");
+        }
+        cancel(payment.getBookingId());
+        return PaymentResponse.from(payment);
     }
 }
