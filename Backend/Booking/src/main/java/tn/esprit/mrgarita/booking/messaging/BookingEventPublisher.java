@@ -1,0 +1,56 @@
+package tn.esprit.mrgarita.booking.messaging;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.AmqpException;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tn.esprit.mrgarita.booking.config.RabbitMQConfig;
+import tn.esprit.mrgarita.booking.entity.Booking;
+import tn.esprit.mrgarita.booking.event.EventEnvelope;
+
+import java.util.Map;
+
+/**
+ * The event is sent only after the database commit, and a RabbitMQ failure
+ * never blocks the cancellation (it is logged).
+ */
+@Slf4j
+@Component
+public class BookingEventPublisher {
+
+    private final RabbitTemplate rabbitTemplate;
+
+    public BookingEventPublisher(RabbitTemplate rabbitTemplate) {
+        this.rabbitTemplate = rabbitTemplate;
+    }
+
+    /** @param refundPercent part of the amount really paid that Payment must give back */
+    public void publishCancelled(Booking booking, int refundPercent) {
+        EventEnvelope event = EventEnvelope.of(RabbitMQConfig.BOOKING_CANCELLED, Map.of(
+                "bookingId", booking.getId(),
+                "userId", booking.getUserId(),
+                "refundPercent", refundPercent));
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send(event);
+                }
+            });
+        } else {
+            send(event);
+        }
+    }
+
+    private void send(EventEnvelope event) {
+        try {
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EVENTS_EXCHANGE, event.type(), event);
+            log.info("Published {}: {}", event.type(), event.data());
+        } catch (AmqpException ex) {
+            log.error("Could not publish {} {}: {}", event.type(), event.data(), ex.getMessage());
+        }
+    }
+}
