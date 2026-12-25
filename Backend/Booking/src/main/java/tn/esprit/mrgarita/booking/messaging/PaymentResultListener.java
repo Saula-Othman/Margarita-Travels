@@ -22,24 +22,25 @@ public class PaymentResultListener {
 
     @RabbitListener(queues = RabbitMQConfig.PAYMENT_RESULT_QUEUE)
     public void onPaymentResult(PaymentResultEvent event) {
-        BookingStatus status = statusFor(event.type());
-        if (status == null || event.data() == null || event.data().bookingId() == null) {
+        if (event.type() == null || event.data() == null || event.data().bookingId() == null) {
             log.error("Payment event ignored, it is not valid: {}", event);
             return;
         }
+        String bookingId = event.data().bookingId();
         try {
-            bookingService.updateStatus(event.data().bookingId(), status);
-            log.info("Booking {} is {} after {}", event.data().bookingId(), status, event.type());
+            switch (event.type()) {
+                case RabbitMQConfig.PAYMENT_DONE -> bookingService.updateStatus(bookingId, BookingStatus.CONFIRMED);
+                case RabbitMQConfig.PAYMENT_FAILED -> bookingService.cancelAfterFailedPayment(bookingId);
+                case RabbitMQConfig.PAYMENT_REFUNDED -> bookingService.updateStatus(bookingId, BookingStatus.REFUNDED);
+                default -> {
+                    log.error("Payment event ignored, unknown type: {}", event);
+                    return;
+                }
+            }
+            log.info("Booking {} updated after {}", bookingId, event.type());
         } catch (InvalidBookingStatusException | ResourceNotFoundException ex) {
             // Rethrowing would make RabbitMQ deliver the same message again forever
             log.error("Payment event ignored: {}", ex.getMessage());
         }
-    }
-
-    private BookingStatus statusFor(String type) {
-        if (RabbitMQConfig.PAYMENT_DONE.equals(type)) {
-            return BookingStatus.CONFIRMED;
-        }
-        return RabbitMQConfig.PAYMENT_FAILED.equals(type) ? BookingStatus.CANCELLED : null;
     }
 }

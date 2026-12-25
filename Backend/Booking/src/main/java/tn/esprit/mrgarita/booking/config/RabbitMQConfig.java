@@ -16,6 +16,8 @@ public class RabbitMQConfig {
     public static final String EVENTS_EXCHANGE = "margarita.events";
     public static final String PAYMENT_DONE = "payment.done";
     public static final String PAYMENT_FAILED = "payment.failed";
+    public static final String PAYMENT_REFUNDED = "payment.refunded";
+    public static final String BOOKING_CANCELLED = "booking.cancelled";
     public static final String PAYMENT_RESULT_QUEUE = "booking.payment-result";
 
     @Bean
@@ -36,6 +38,11 @@ public class RabbitMQConfig {
     @Bean
     public Binding paymentFailedBinding() {
         return BindingBuilder.bind(paymentResultQueue()).to(eventsExchange()).with(PAYMENT_FAILED);
+    }
+
+    @Bean
+    public Binding paymentRefundedBinding() {
+        return BindingBuilder.bind(paymentResultQueue()).to(eventsExchange()).with(PAYMENT_REFUNDED);
     }
 
     @Bean

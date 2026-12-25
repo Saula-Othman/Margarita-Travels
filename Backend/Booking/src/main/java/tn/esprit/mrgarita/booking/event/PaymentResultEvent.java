@@ -1,6 +1,6 @@
 package tn.esprit.mrgarita.booking.event;
 
-/** "payment.done" or "payment.failed", sent by Payment. Only the fields that Booking needs. */
+/** "payment.done", "payment.failed" or "payment.refunded", sent by Payment. Only the fields that Booking needs. */
 public record PaymentResultEvent(
         String eventId,
         String type,

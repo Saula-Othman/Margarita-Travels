@@ -14,6 +14,7 @@ import tn.esprit.mrgarita.booking.entity.Booking;
 import tn.esprit.mrgarita.booking.entity.BookingItem;
 import tn.esprit.mrgarita.booking.entity.BookingStatus;
 import tn.esprit.mrgarita.booking.entity.CancellationPolicy;
+import tn.esprit.mrgarita.booking.messaging.BookingEventPublisher;
 import tn.esprit.mrgarita.booking.repository.BookingRepository;
 
 import java.math.BigDecimal;
@@ -34,13 +35,16 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final CancellationPolicyService cancellationPolicyService;
     private final CatalogueClient catalogueClient;
+    private final BookingEventPublisher eventPublisher;
 
     public BookingService(BookingRepository bookingRepository,
                            CancellationPolicyService cancellationPolicyService,
-                           CatalogueClient catalogueClient) {
+                           CatalogueClient catalogueClient,
+                           BookingEventPublisher eventPublisher) {
         this.bookingRepository = bookingRepository;
         this.cancellationPolicyService = cancellationPolicyService;
         this.catalogueClient = catalogueClient;
+        this.eventPublisher = eventPublisher;
     }
 
     public BookingResponse create(BookingRequest request) {
@@ -91,11 +95,20 @@ public class BookingService {
 
     public BookingResponse updateStatus(String id, BookingStatus status) {
         Booking booking = findEntity(id);
+        return changeStatus(booking, status, policyRefundPercent(booking));
+    }
+
+    /** The client did not choose to cancel, so the installments already paid are given back in full. */
+    public BookingResponse cancelAfterFailedPayment(String id) {
+        return changeStatus(findEntity(id), BookingStatus.CANCELLED, 100);
+    }
+
+    private BookingResponse changeStatus(Booking booking, BookingStatus status, int refundPercent) {
         BookingStatus oldStatus = booking.getStatus();
 
         if (!isActive(oldStatus) && isActive(status)) {
             throw new InvalidBookingStatusException(
-                    "Booking " + id + " is " + oldStatus + " and cannot become " + status);
+                    "Booking " + booking.getId() + " is " + oldStatus + " and cannot become " + status);
         }
 
         booking.setStatus(status);
@@ -104,6 +117,9 @@ public class BookingService {
         // Only an active booking still holds seats, so they are never released twice
         if (isActive(oldStatus) && (status == BookingStatus.CANCELLED || status == BookingStatus.REFUNDED)) {
             releaseSeats(saved.getItems());
+        }
+        if (isActive(oldStatus) && status == BookingStatus.CANCELLED) {
+            eventPublisher.publishCancelled(saved, refundPercent);
         }
         return toResponse(saved);
     }
@@ -115,21 +131,19 @@ public class BookingService {
                     "Booking " + id + " is " + booking.getStatus() + " and cannot be cancelled");
         }
 
-        // Computed before the status changes, because it depends on the current status
-        int refundPercent = computeRefundPercent(booking);
+        // A PENDING booking is not fully paid. If some installments are paid, only Payment knows
+        // their amount: it applies the percentage of the event to them.
+        int policyPercent = policyRefundPercent(booking);
+        int refundPercent = booking.getStatus() == BookingStatus.CONFIRMED ? policyPercent : 0;
         BigDecimal refundAmount = booking.getTotalPrice()
                 .multiply(BigDecimal.valueOf(refundPercent))
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
-        updateStatus(id, BookingStatus.CANCELLED);
+        changeStatus(booking, BookingStatus.CANCELLED, policyPercent);
         return new CancellationResponse(id, BookingStatus.CANCELLED, refundPercent, refundAmount);
     }
 
-    private int computeRefundPercent(Booking booking) {
-        // A PENDING booking is not paid yet, so there is nothing to refund
-        if (booking.getStatus() != BookingStatus.CONFIRMED) {
-            return 0;
-        }
+    private int policyRefundPercent(Booking booking) {
         CancellationPolicy policy = booking.getCancellationPolicy();
         LocalDateTime deadline = departureDate(booking).atStartOfDay().minusHours(policy.getDeadlineHours());
         return LocalDateTime.now().isAfter(deadline) ? 0 : policy.getRefundPercent();
