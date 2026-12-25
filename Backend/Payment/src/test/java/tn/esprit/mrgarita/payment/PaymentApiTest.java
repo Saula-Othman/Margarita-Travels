@@ -207,8 +207,11 @@ class PaymentApiTest {
         when(booking.getBooking(bookingId(56))).thenReturn(new BookingDto(bookingId(56),subject(57),new BigDecimal("100.01"),"PENDING",today.plusDays(20)));
         purchase(56,"WALLET",1,1).andExpect(status().isCreated());
         mvc.perform(get("/payments/plans/"+bookingId(56)+"/refund").header("Authorization","Bearer owner"))
-                .andExpect(jsonPath("$.percent").value(75)).andExpect(jsonPath("$.creditTnd").value(75.01));
-        mvc.perform(post("/payments/plans/"+bookingId(56)+"/cancel").header("Authorization","Bearer staff")).andExpect(status().isOk());
+                .andExpect(status().isConflict());
+        cancelled(56,57,75);
+        mvc.perform(get("/payments/plans/"+bookingId(56)+"/refund").header("Authorization","Bearer owner"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.percent").value(75))
+                .andExpect(jsonPath("$.creditTnd").value(75.01));
         mvc.perform(get("/payments/wallet").header("Authorization","Bearer owner")).andExpect(jsonPath("$.balanceTnd").value(1775.0));
         String range="?from="+today+"&to="+today;
         mvc.perform(get("/payments/admin/dashboard"+range).header("Authorization","Bearer staff"))
@@ -243,11 +246,6 @@ class PaymentApiTest {
     }
 
     @Test
-    void refundThresholds(){
-        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{100,75,75,50,50,0},
-            java.util.stream.IntStream.of(31,30,15,14,7,6).map(tn.esprit.mrgarita.payment.finance.Checkout::percent).toArray());
-    }
-    @Test
     void invalidPlansAndUnavailableStripe() throws Exception {
         var today=java.time.LocalDate.now(java.time.ZoneId.of("Africa/Tunis"));
         when(booking.getBooking(bookingId(65))).thenReturn(new BookingDto(bookingId(65),subject(7),BigDecimal.TEN,"PENDING",today.plusDays(15)));
@@ -276,5 +274,97 @@ class PaymentApiTest {
         org.junit.jupiter.api.Assertions.assertEquals("sarra@example.invalid",message.getAllRecipients()[0].toString());
         var parts=(jakarta.mail.Multipart)message.getContent();
         org.junit.jupiter.api.Assertions.assertEquals("facture.pdf",parts.getBodyPart(1).getFileName());
+    }
+    @Autowired tn.esprit.mrgarita.payment.event.BookingCancellationListener cancellations;
+    @Autowired tn.esprit.mrgarita.payment.event.PendingEvents pending;
+    @Autowired tn.esprit.mrgarita.payment.event.PaymentOutbox outbox;
+
+    private void cancelled(long booking, long owner, int percent) {
+        String body = """
+                {"eventId":"cancel-%d","type":"booking.cancelled","occurredAt":"2026-12-20T12:00:00Z",
+                 "data":{"bookingId":"%s","userId":"%s","refundPercent":%d}}
+                """.formatted(booking, bookingId(booking), subject(owner), percent);
+        cancellations.receive(new org.springframework.amqp.core.Message(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    private void offer(long id) {
+        when(decoder.decode("owner")).thenReturn(client(id));
+        when(booking.getBooking(bookingId(id))).thenReturn(new BookingDto(bookingId(id),subject(id),
+                new BigDecimal("2700.00"),"PENDING",java.time.LocalDate.now().plusDays(120)));
+    }
+
+    @Test
+    void partialScheduleCreditedOnceAndNotificationRetried() throws Exception {
+        offer(601);
+        purchase(601,"CASH",3,1).andExpect(status().isCreated());
+        purchase(601,"CASH",3,2).andExpect(status().isCreated());
+        cancelled(601,602,75);
+        mvc.perform(get("/payments/wallet").header("Authorization","Bearer owner")).andExpect(jsonPath("$.balanceTnd").value(0));
+        cancelled(601,601,75);
+        cancelled(601,601,75);
+        cancelled(601,601,100);
+        mvc.perform(get("/payments/wallet").header("Authorization","Bearer owner")).andExpect(jsonPath("$.balanceTnd").value(1350.0));
+        purchase(601,"CASH",3,3).andExpect(status().isConflict());
+        verifyDispatch(601);
+    }
+
+    private void verifyDispatch(long id) {
+        var sent = new java.util.ArrayList<String>();
+        doAnswer(call -> {
+            var event = (tn.esprit.mrgarita.payment.event.EventEnvelope)call.getArgument(2);
+            var receipt = (org.springframework.amqp.rabbit.connection.CorrelationData)call.getArgument(3);
+            if ("payment.refunded".equals(event.type()) && bookingId(id).toString().equals(event.data().get("bookingId"))) {
+                org.junit.jupiter.api.Assertions.assertEquals("payment.refunded",call.getArgument(1,String.class));
+                sent.add(event.eventId());
+            }
+            receipt.getFuture().complete(new org.springframework.amqp.rabbit.connection.CorrelationData.Confirm(
+                    sent.size()!=1, null));
+            return null;
+        }).when(rabbit).convertAndSend(eq("margarita.events"),anyString(),any(Object.class),
+                any(org.springframework.amqp.rabbit.connection.CorrelationData.class));
+        outbox.dispatch();
+        outbox.dispatch();
+        outbox.dispatch();
+        org.junit.jupiter.api.Assertions.assertEquals(2,sent.size());
+        org.junit.jupiter.api.Assertions.assertEquals(sent.get(0),sent.get(1));
+    }
+
+    @Test
+    void noNotificationForUnpaidOrZeroAndRejectInvalidPercent() throws Exception {
+        offer(602);
+        long before=pending.count();
+        cancelled(602,602,100);
+        purchase(602,"CASH",3,1).andExpect(status().isCreated());
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.amqp.AmqpRejectAndDontRequeueException.class,
+                () -> cancelled(602,602,101));
+        cancelled(602,602,0);
+        cancelled(602,602,100);
+        org.junit.jupiter.api.Assertions.assertEquals(before,pending.count());
+        mvc.perform(get("/payments/wallet").header("Authorization","Bearer owner")).andExpect(jsonPath("$.balanceTnd").value(0));
+        purchase(602,"CASH",3,2).andExpect(status().isConflict());
+    }
+
+    @Test
+    void declinedInstallmentThenBookingCancelsInFull() throws Exception {
+        offer(603);
+        purchase(603,"CASH",3,1).andExpect(status().isCreated());
+        mvc.perform(post("/payments").header("Authorization","Bearer owner").contentType("application/json")
+                .content("""
+                    {"bookingId":"%s","method":"CARD","cardNumber":"4000000000000000","installmentNumber":2}
+                    """.formatted(bookingId(603)))).andExpect(status().isPaymentRequired());
+        cancelled(603,603,100);
+        mvc.perform(get("/payments/wallet").header("Authorization","Bearer owner")).andExpect(jsonPath("$.balanceTnd").value(900.0));
+    }
+
+    @Test
+    void staffRefundPublishesEvenBeforeBookingEvent() throws Exception {
+        offer(604);
+        var response=purchase(604,"CASH",3,1).andExpect(status().isCreated()).andReturn();
+        var paid=mapper.readValue(response.getResponse().getContentAsByteArray(),PaymentResponse.class);
+        mvc.perform(post("/payments/{id}/refund",paid.id()).header("Authorization","Bearer staff"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.refundAmount").value(900.0));
+        cancelled(604,604,50);
+        mvc.perform(get("/payments/wallet").header("Authorization","Bearer owner")).andExpect(jsonPath("$.balanceTnd").value(900.0));
+        verifyDispatch(604);
     }
 }

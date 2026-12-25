@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import tn.esprit.mrgarita.payment.event.PaymentOutbox;
 import org.springframework.http.HttpStatus;
 import tn.esprit.mrgarita.payment.client.BookingClient;
 import tn.esprit.mrgarita.payment.config.RabbitConfig;
@@ -40,7 +40,7 @@ class PaymentServiceTest {
     @Mock PaymentRepository paymentRepository;
     @Mock InvoiceRepository invoiceRepository;
     @Mock BookingClient bookingClient;
-    @Mock RabbitTemplate rabbitTemplate;
+    @Mock PaymentOutbox outbox;
 
     PaymentService service;
     tn.esprit.mrgarita.payment.finance.Checkout checkout;
@@ -51,7 +51,7 @@ class PaymentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PaymentService(paymentRepository, invoiceRepository, bookingClient, rabbitTemplate);
+        service = new PaymentService(paymentRepository, invoiceRepository, bookingClient, outbox);
         checkout = new tn.esprit.mrgarita.payment.finance.Checkout(
                 mock(tn.esprit.mrgarita.payment.finance.Schedules.class),
                 mock(tn.esprit.mrgarita.payment.finance.Notices.class),
@@ -85,7 +85,8 @@ class PaymentServiceTest {
         assertEquals(new BigDecimal("350.00"), res.amount());
         assertEquals(9L, res.invoiceId());
         var event = org.mockito.ArgumentCaptor.forClass(tn.esprit.mrgarita.payment.event.EventEnvelope.class);
-        verify(rabbitTemplate).convertAndSend(eq("margarita.events"), eq("payment.done"), event.capture());
+        verify(outbox).enqueue(event.capture());
+        assertEquals("payment.done",event.getValue().type());
         assertEquals(BOOKING.toString(), event.getValue().data().get("bookingId"));
         assertEquals(SUBJECT, event.getValue().data().get("userId"));
     }
@@ -102,7 +103,8 @@ class PaymentServiceTest {
         assertNull(res.invoiceId());
         verify(invoiceRepository, never()).save(any());
         var event = org.mockito.ArgumentCaptor.forClass(tn.esprit.mrgarita.payment.event.EventEnvelope.class);
-        verify(rabbitTemplate).convertAndSend(eq("margarita.events"), eq("payment.failed"), event.capture());
+        verify(outbox).enqueue(event.capture());
+        assertEquals("payment.failed",event.getValue().type());
         assertEquals(BOOKING.toString(), event.getValue().data().get("bookingId"));
     }
 
@@ -143,9 +145,9 @@ class PaymentServiceTest {
         Payment p = Payment.builder().id(1L).bookingId(BOOKING).userId(SUBJECT)
                 .amount(new BigDecimal("350.00")).status(PaymentStatus.COMPLETED).build();
         when(paymentRepository.findById(1L)).thenReturn(Optional.of(p));
-        when(paymentRepository.save(p)).thenReturn(p);
+        when(paymentRepository.lockCompleted(BOOKING, PaymentStatus.COMPLETED)).thenReturn(java.util.List.of(p));
 
-        PaymentResponse res = service.refund(1L);
+        PaymentResponse res = checkout.refundByPayment(1L);
 
         assertEquals(PaymentStatus.REFUNDED, res.status());
         assertNotNull(res.refundedAt());
@@ -156,7 +158,7 @@ class PaymentServiceTest {
         Payment p = Payment.builder().id(1L).status(PaymentStatus.FAILED).build();
         when(paymentRepository.findById(1L)).thenReturn(Optional.of(p));
 
-        ApiException e = assertThrows(ApiException.class, () -> service.refund(1L));
+        ApiException e = assertThrows(ApiException.class, () -> checkout.refundByPayment(1L));
         assertEquals(HttpStatus.CONFLICT, e.getStatus());
     }
 
@@ -164,7 +166,7 @@ class PaymentServiceTest {
     void refund_unknownPayment_throws404() {
         when(paymentRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ApiException e = assertThrows(ApiException.class, () -> service.refund(99L));
+        ApiException e = assertThrows(ApiException.class, () -> checkout.refundByPayment(99L));
         assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
     }
 }

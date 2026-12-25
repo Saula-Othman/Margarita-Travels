@@ -4,7 +4,7 @@ Toutes les routes ci-dessous passent par la passerelle à l'adresse http://local
 
 ## Parcours pour le frontend commun
 
-1. Booking doit fournir id, userId, totalPrice en TND, status et departureDate au format AAAA-MM-JJ via GET /bookings/{id}. Sans date, seul le paiement intégral est disponible et le remboursement calculé est bloqué.
+1. Booking doit fournir id, userId, totalPrice en TND, status et departureDate au format AAAA-MM-JJ via GET /bookings/{id}. Sans date, seul le paiement intégral est disponible.
 2. Envoyer POST /payments avec un exemple de corps de simulation.
 
 ```json
@@ -13,10 +13,22 @@ Toutes les routes ci-dessous passent par la passerelle à l'adresse http://local
 
 3. Lire GET /payments/plans/{bookingId} puis envoyer le numéro suivant avec le même choix de devise et de durée. Les échéances sont espacées de 30 jours et doivent précéder le départ. Un paiement anticipé est permis. Le dernier versement absorbe le reliquat d'arrondi en TND. La référence payment.done correspond au dernier versement et son montant à la réservation entière.
 4. Lire GET /payments/me?page=0&size=20, GET /payments/{id}, GET /invoices/{id} et GET /invoices/{id}/pdf. Le QR encode GET /invoices/{id}/verify/{number}. Le client du scanner doit joindre son jeton. Comparer la réponse au document. PAYMENT_PUBLIC_URL définit la racine publique avec /payment, sans barre finale. Le QR vérifie le registre, sans signature du fichier.
-5. Lire GET /payments/plans/{bookingId}/refund. Pour annuler le plan entier, un agent ou admin appelle POST /payments/plans/{bookingId}/cancel. POST /payments/{id}/refund annule également tout le plan de cette transaction. Le service crédite le portefeuille en TND, y compris pour Stripe test. Les anciens paiements sans plan conservent leur remboursement historique. L'annulation concerne Payment uniquement. L'équipe Booking doit synchroniser les annulations de réservation.
+5. Pour une annulation client, appeler Booking. GET /payments/plans/{bookingId}/refund renvoie le résultat après traitement (409 si aucune décision). Pour un remboursement manuel intégral, un agent ou admin utilise POST /payments/plans/{bookingId}/cancel ou POST /payments/{id}/refund. Les deux routes remboursent tous les versements réussis de la réservation dans le portefeuille, y compris pour Stripe test.
 6. GET /payments/wallet donne le solde. Utiliser WALLET pour régler les échéances si le solde suffit. GET /payments/notifications liste les 100 derniers messages.
 
-Les jours avant le départ sont calculés à Tunis. Les taux de crédit appliqués aux sommes versées sont de 100 % au-delà de 30 jours, 75 % de 15 à 30, 50 % de 7 à 14 et 0 % de 1 à 6. À partir du départ, l'annulation est fermée.
+## Remboursement et RabbitMQ
+
+Booking choisit le pourcentage entier de 0 à 100. Payment consomme depuis la file durable payment.booking.cancelled liée à margarita.events avec la clé booking.cancelled.
+
+~~~json
+{"eventId":"2c801408-c074-4748-b98a-ab762064c968","type":"booking.cancelled","occurredAt":"2026-12-20T12:00:00Z","data":{"bookingId":"e6ec599a-693a-423c-b52d-5d29f5d645b5","userId":"34b351aa-7142-4f04-9788-184a2fe4cc04","refundPercent":75}}
+~~~
+
+Avec deux versements de 900 TND sur trois, 75 % crédite 1 350 TND. Payment verrouille le plan et les transactions. Le premier traitement clôt le plan, même à 0 %. Un doublon, un propriétaire différent ou une réservation sans paiement réussi ne déclenche aucun crédit. Lors d’un refus, Payment émet payment.failed. Booking doit alors annuler et renvoyer booking.cancelled avec refundPercent égal à 100.
+
+Pour tout crédit positif, y compris manuel, Payment émet payment.refunded avec data.bookingId (UUID en chaîne). Booking écoute cette clé pour passer à REFUNDED. Le remboursement ne provoque pas de virement bancaire.
+
+Les événements sortants sont inscrits dans payment_outbox dans la transaction métier. Un traitement toutes les deux secondes réessaie les événements sans confirmation RabbitMQ ou sans routage. Conserver les confirmations corrélées et les retours obligatoires. Prévoir une instance de diffusion. Les consommateurs doivent dédupliquer par eventId en cas de nouvelle livraison.
 
 ## Démonstration
 
@@ -38,7 +50,7 @@ Par défaut, Payment appelle GET /bookings/{id} via Eureka. Pour un test isolé,
 {"id":"e6ec599a-693a-423c-b52d-5d29f5d645b5","userId":"34b351aa-7142-4f04-9788-184a2fe4cc04","totalPrice":2700.00,"status":"PENDING","departureDate":"2030-06-15"}
 ~~~
 
-Pour tester avec l’ancienne version de Booking, activer payment.legacy-booking=true. Cette option utilise GET /api/bookings/{id}, clientId et totalAmount. Si chaque prestation possède un startDate, la première date sert de départ. Sinon la date est absente. Le clientId doit déjà correspondre au sub Keycloak. Désactiver cette option dès le déploiement du nouveau contrat. Les consommateurs RabbitMQ restent à configurer côté Booking.
+Pour tester avec l’ancienne version de Booking, activer payment.legacy-booking=true. Cette option utilise GET /api/bookings/{id}, clientId et totalAmount. Si chaque prestation possède un startDate, la première date sert de départ. Sinon la date est absente. Le clientId doit déjà correspondre au sub Keycloak. Désactiver cette option dès le déploiement du nouveau contrat. Booking doit aussi publier booking.cancelled et consommer payment.refunded.
 
 Le champ bookingId est un UUID, userId est le sub Keycloak exact. Les identifiants de paiement et facture restent numériques. Sur margarita.events, les messages JSON contiennent eventId, type, occurredAt et data. payment.done fournit paymentId, bookingId, userId et amount. payment.failed fournit paymentId, bookingId et reason.
 

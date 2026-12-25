@@ -4,8 +4,7 @@ import java.util.UUID;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.amqp.AmqpException;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import tn.esprit.mrgarita.payment.event.PaymentOutbox;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +37,7 @@ public class PaymentService {
 
     @org.springframework.beans.factory.annotation.Value("${payment.legacy-booking:false}")
     private boolean legacyBooking;
-    private final RabbitTemplate rabbitTemplate;
+    private final PaymentOutbox outbox;
 
     public BookingDto checkedBooking(PaymentRequest req) {
         if (req.method() == PaymentMethod.CARD
@@ -106,17 +105,6 @@ public class PaymentService {
         return PaymentResponse.from(findPayment(id));
     }
 
-    @Transactional
-    public PaymentResponse refund(Long id) {
-        Payment payment = findPayment(id);
-        if (payment.getStatus() != PaymentStatus.COMPLETED) {
-            throw new ApiException(HttpStatus.CONFLICT, "Only a COMPLETED payment can be refunded");
-        }
-        payment.setStatus(PaymentStatus.REFUNDED);
-        payment.setRefundedAt(Instant.now());
-        return PaymentResponse.from(paymentRepository.save(payment));
-    }
-
     @Transactional(readOnly = true)
     public InvoiceResponse getInvoice(Long id, String owner) {
         return invoiceRepository.findById(id)
@@ -162,21 +150,11 @@ public class PaymentService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Payment " + id + " not found"));
     }
 
-    /** The payment is already saved: if RabbitMQ is down we log instead of failing the request. */
-    private void publish(String routingKey, Map<String, Object> data) {
-        if(org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()){
-            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                    new org.springframework.transaction.support.TransactionSynchronization(){
-                        @Override public void afterCommit(){send(routingKey,data);}
-                    });
-        }else send(routingKey,data);
+    public void recordRefund(UUID bookingId) {
+        publish(RabbitConfig.PAYMENT_REFUNDED, Map.of("bookingId", bookingId.toString()));
     }
 
-    private void send(String routingKey, Map<String,Object> data) {
-        try {
-            rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, routingKey, EventEnvelope.of(routingKey, data));
-        } catch (AmqpException e) {
-            log.error("Could not publish {}: {}", routingKey, e.getMessage());
-        }
+    private void publish(String routingKey, Map<String, Object> data) {
+        outbox.enqueue(EventEnvelope.of(routingKey, data));
     }
 }

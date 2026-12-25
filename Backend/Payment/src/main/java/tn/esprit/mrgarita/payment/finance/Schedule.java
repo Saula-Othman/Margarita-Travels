@@ -17,6 +17,7 @@ public class Schedule {
     String userId;
     LocalDate startDate, departureDate;
     int parts, paid;
+    Integer refundPercent;
     String currency, email;
     BigDecimal total, credited;
     Instant cancelledAt;
