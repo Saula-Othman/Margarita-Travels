@@ -89,4 +89,21 @@ class PaymentApplicationTests {
         assertEquals(0, new BigDecimal("2700").compareTo(result.totalPrice()));
         assertEquals(LocalDate.of(2030, 6, 15), result.departureDate());
     }
+
+    @Test
+    void swaggerDocumentsRefunds(@Value("${local.server.port}") int port) throws Exception {
+        String base = "http://127.0.0.1:" + port;
+        var http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+        var docs = http.send(HttpRequest.newBuilder(URI.create(base + "/v3/api-docs")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, docs.statusCode());
+        assertTrue(docs.body().contains("/payments/{id}/refund"));
+        assertTrue(docs.body().contains("/payments/plans/{booking}/refund"));
+        assertTrue(docs.body().contains("keycloak"));
+        var ui = http.send(HttpRequest.newBuilder(URI.create(base + "/swagger-ui.html")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, ui.statusCode());
+        assertTrue(ui.body().contains("swagger-ui"));
+    }
+
 }
