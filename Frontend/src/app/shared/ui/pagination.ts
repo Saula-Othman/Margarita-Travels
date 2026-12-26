@@ -49,9 +49,12 @@ import { Icon } from './icon';
       margin-top: 2.5rem;
       font-weight: 600;
     }
-    .current {
-      background: var(--ink);
-      color: var(--white);
+    .icon-btn {
+      border-radius: 50%;
+    }
+    .current,
+    .current:hover {
+      background: var(--lime);
     }
     button:disabled {
       opacity: 0.35;

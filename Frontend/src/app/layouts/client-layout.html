@@ -1,6 +1,6 @@
 <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to the page</a>
 
-<header>
+<header [class.over]="over()">
   <div class="container bar">
     <a routerLink="/" class="home" aria-label="Margarita, home page"><app-logo /></a>
 
@@ -24,7 +24,7 @@
           <app-icon name="log-out" />
         </button>
       } @else {
-        <a routerLink="/sign-in" class="btn btn-line">Sign in</a>
+        <a routerLink="/sign-in" class="btn enter">Sign in</a>
       }
       <button
         type="button"
@@ -45,26 +45,38 @@
 </main>
 
 <footer>
-  <div class="container columns">
-    <div class="about">
-      <app-logo />
-      <p>
-        Flights, hotels and tours from Tunisia. A student project of team Margarita, class 4SSA9,
-        ESPRIT.
-      </p>
+  <div class="horizon" aria-hidden="true">
+    <app-citrus fruit="blood" class="setting" />
+    @for (wave of [1, 2, 3]; track wave) {
+      <svg [class]="'wave w' + wave" viewBox="0 0 2400 60" preserveAspectRatio="none">
+        <path
+          d="M0 30q100-30 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0V60H0z"
+        />
+      </svg>
+    }
+  </div>
+  <div class="sea">
+    <div class="container columns">
+      <div class="about">
+        <app-logo />
+        <p>
+          Flights, hotels and tours from Tunisia. A student project of team Margarita, class 4SSA9,
+          ESPRIT.
+        </p>
+      </div>
+      <nav aria-label="Travel">
+        <h2>Travel</h2>
+        <a routerLink="/offers" [queryParams]="{ type: 'FLIGHT' }">Flights</a>
+        <a routerLink="/offers" [queryParams]="{ type: 'HOTEL' }">Hotels</a>
+        <a routerLink="/offers" [queryParams]="{ type: 'TOUR' }">Tours</a>
+        <a routerLink="/transport">Transport</a>
+      </nav>
+      <nav aria-label="Your trip">
+        <h2>Your trip</h2>
+        <a routerLink="/bookings">My bookings</a>
+        <a routerLink="/points">Points and promo codes</a>
+        <a routerLink="/claims">Make a claim</a>
+      </nav>
     </div>
-    <nav aria-label="Travel">
-      <h2>Travel</h2>
-      <a routerLink="/offers" [queryParams]="{ type: 'FLIGHT' }">Flights</a>
-      <a routerLink="/offers" [queryParams]="{ type: 'HOTEL' }">Hotels</a>
-      <a routerLink="/offers" [queryParams]="{ type: 'TOUR' }">Tours</a>
-      <a routerLink="/transport">Transport</a>
-    </nav>
-    <nav aria-label="Your trip">
-      <h2>Your trip</h2>
-      <a routerLink="/bookings">My bookings</a>
-      <a routerLink="/points">Points and promo codes</a>
-      <a routerLink="/claims">Make a claim</a>
-    </nav>
   </div>
 </footer>

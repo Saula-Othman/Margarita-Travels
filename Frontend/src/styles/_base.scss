@@ -32,14 +32,14 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.012em;
   text-wrap: balance;
 }
 
 h1 {
-  font-size: var(--text-2xl);
+  font-size: clamp(2.125rem, 1.6rem + 1.8vw, 3rem);
 }
 
 h2 {
@@ -47,8 +47,9 @@ h2 {
 }
 
 h3 {
-  font-size: var(--text-lg);
-  letter-spacing: -0.005em;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 p {
@@ -64,7 +65,13 @@ ol[class] {
 
 a {
   color: var(--sea);
+  text-decoration-thickness: from-font;
   text-underline-offset: 0.2em;
+}
+
+::selection {
+  background: var(--lime);
+  color: var(--ink);
 }
 
 img,
@@ -82,7 +89,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 3px solid var(--sky);
+  outline: 3px solid var(--sea);
   outline-offset: 2px;
 }
 
@@ -100,6 +107,8 @@ textarea {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

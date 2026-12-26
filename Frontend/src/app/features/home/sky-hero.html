@@ -1,0 +1,99 @@
+<div class="halo" [style.transform]="at()"></div>
+<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M5 66.3Q6 60 8 57Q50 -23 92 57Q94 60 95 66.3" />
+</svg>
+
+<div
+  #sun
+  class="sun"
+  role="slider"
+  tabindex="0"
+  aria-label="Time of the day"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="stops.length - 1"
+  [attr.aria-valuenow]="index()"
+  [attr.aria-valuetext]="stop().hour + ' in ' + stop().city"
+  [style.transform]="at()"
+  (pointerdown)="grab($event)"
+  (pointermove)="drag($event)"
+  (pointerup)="drop()"
+  (pointercancel)="drop()"
+  (keydown)="onKey($event)"
+>
+  <app-citrus [style.rotate]="place().x * 7 + 'deg'" />
+</div>
+
+@for (i of [shown()]; track i) {
+  @let s = stops[i];
+  @let layers = drawings.all()[s.scene];
+  <div
+    class="place alive"
+    [class.still]="still()"
+    [style.--em]="s.em"
+    [style.--tint]="s.tint"
+    animate.enter="rise"
+    animate.leave="sink"
+  >
+    <div class="layer far" [innerHTML]="layers?.[0]"></div>
+    <h1 class="words">
+      <span class="verb">
+        <span class="clock" aria-hidden="true">{{ clock() }}</span> {{ s.verb }}
+      </span>
+      <span class="sr-only">{{ s.city }}</span>
+      <span class="name" aria-hidden="true">
+        @for (letter of letters[i]; track $index) {
+          <span [style.--i]="$index">{{ letter }}</span>
+        }
+      </span>
+    </h1>
+    <div class="layer mid" [innerHTML]="layers?.[1]"></div>
+    <div class="layer near" [innerHTML]="layers?.[2]"></div>
+  </div>
+}
+
+@if (!touched()) {
+  <span
+    class="hint"
+    [class.left]="place().x > 60"
+    [style.transform]="at()"
+    animate.leave="gone"
+    aria-hidden="true"
+  >
+    <span><app-icon name="hand-grab" [size]="18" />Drag the {{ night() ? 'moon' : 'sun' }}</span>
+  </span>
+}
+
+<div class="foot container">
+  <div class="controls">
+    <button
+      type="button"
+      [attr.aria-label]="playing() ? 'Pause the journey' : 'Play the journey'"
+      (click)="toggle()"
+    >
+      <app-icon [name]="playing() ? 'pause' : 'play'" />
+    </button>
+    <button type="button" aria-label="Previous city" (click)="step(-1)">
+      <app-icon name="chevron-left" />
+    </button>
+    <button type="button" aria-label="Next city" (click)="step(1)">
+      <app-icon name="chevron-right" />
+    </button>
+    <span class="now">It is {{ now }} in Tunis</span>
+  </div>
+
+  @if (deal(); as d) {
+    @for (key of [d.destinationId]; track key) {
+      <a
+        class="sticker"
+        routerLink="/offers"
+        [queryParams]="{ destinationId: d.destinationId }"
+        animate.enter="stick"
+      >
+        <span>from</span>
+        <strong>{{ d.from | tnd }}</strong>
+        <span>{{ d.count }} {{ d.count === 1 ? 'offer' : 'offers' }}</span>
+        <span class="sr-only">in {{ stops[shown()].city }}</span>
+      </a>
+    }
+  }
+</div>

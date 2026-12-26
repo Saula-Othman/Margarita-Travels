@@ -3,9 +3,12 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { TndPipe } from '../../shared/pipes/tnd.pipe';
 import { UserNamePipe } from '../../shared/pipes/user-name.pipe';
 import { Badge } from '../../shared/ui/badge';
+import { LiveScene } from '../../shared/ui/live-scene';
+import { STOPS, stopAt, tunisHour } from '../../shared/ui/places';
 import { SeatsLeft } from '../cataloge/components/seats-left';
 import { OfferService } from '../cataloge/offer.service';
 import { TransportationService } from '../cataloge/transportation.service';
@@ -15,11 +18,21 @@ import { TicketService } from '../reclamation/ticket.service';
 /** What needs attention today. It only reads the services of the modules. */
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, DatePipe, Badge, SeatsLeft, TndPipe, UserNamePipe],
+  imports: [RouterLink, DatePipe, Badge, LiveScene, SeatsLeft, TndPipe, UserNamePipe],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
 export class Dashboard {
+  protected readonly auth = inject(AuthService);
+  private readonly hour = tunisHour();
+  protected readonly view = STOPS[stopAt(this.hour)].city;
+  protected readonly greeting =
+    this.hour < 5 || this.hour >= 18
+      ? 'Good evening'
+      : this.hour < 12
+        ? 'Good morning'
+        : 'Good afternoon';
+
   private readonly data = toSignal(
     forkJoin({
       offers: inject(OfferService).search(),

@@ -4,9 +4,11 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { TndPipe } from '../../../shared/pipes/tnd.pipe';
+import { Citrus } from '../../../shared/ui/citrus';
 import { Empty } from '../../../shared/ui/empty';
 import { Icon } from '../../../shared/ui/icon';
-import { Scene } from '../../../shared/ui/scene';
+import { LiveScene } from '../../../shared/ui/live-scene';
+import { RouteLine } from '../../../shared/ui/route-line';
 import { ReviewList } from '../../reviews/review-list';
 import { OFFER_TYPES, TRANSPORT_MODES, placeOf } from '../cataloge.models';
 import { OfferCard } from '../components/offer-card';
@@ -23,7 +25,9 @@ import { TransportationService } from '../transportation.service';
     TndPipe,
     Empty,
     Icon,
-    Scene,
+    Citrus,
+    LiveScene,
+    RouteLine,
     SeatsLeft,
     OfferCard,
     ReviewList,

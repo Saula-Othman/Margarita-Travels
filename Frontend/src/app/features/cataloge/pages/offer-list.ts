@@ -1,4 +1,5 @@
 import {
+  ApplicationRef,
   Component,
   computed,
   effect,
@@ -7,6 +8,7 @@ import {
   linkedSignal,
   numberAttribute,
   signal,
+  untracked,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -15,8 +17,10 @@ import { debounceTime, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Empty } from '../../../shared/ui/empty';
 import { Icon } from '../../../shared/ui/icon';
+import { LiveScene } from '../../../shared/ui/live-scene';
+import { morph } from '../../../shared/ui/morph';
 import { Pagination } from '../../../shared/ui/pagination';
-import { OFFER_TYPES, OfferFilters, OfferType, placeOf } from '../cataloge.models';
+import { OFFER_TYPES, Offer, OfferFilters, OfferType, placeOf } from '../cataloge.models';
 import { OfferCard } from '../components/offer-card';
 import { DestinationService } from '../destination.service';
 import { OfferService } from '../offer.service';
@@ -26,7 +30,7 @@ type Sort = 'recent' | 'cheap' | 'expensive';
 /** The filters live in the address bar, so a search can be shared or found again with the back button. */
 @Component({
   selector: 'app-offer-list',
-  imports: [ReactiveFormsModule, OfferCard, Pagination, Empty, Icon],
+  imports: [ReactiveFormsModule, OfferCard, Pagination, Empty, Icon, LiveScene],
   templateUrl: './offer-list.html',
   styleUrl: './offer-list.scss',
 })
@@ -81,8 +85,15 @@ export class OfferList {
     this.offers()?.slice((this.page() - 1) * this.pageSize, this.page() * this.pageSize),
   );
 
+  /** What is on screen: the same cards, but they move to their new place when the filters change. */
+  protected readonly shown = signal<Offer[] | undefined>(undefined);
+
+  /** City of the filter: it changes the picture at the top of the page. */
+  protected readonly city = computed(
+    () => this.destinations().find((d) => d.id === this.filters().destinationId)?.city,
+  );
   protected readonly heading = computed(() => {
-    const city = this.destinations().find((d) => d.id === this.filters().destinationId)?.city;
+    const city = this.city();
     const type = this.types.find((t) => t.value === this.type());
     const what = type ? `${type.label}s` : 'Offers';
     return city ? `${what} ${placeOf(this.type(), city)}` : what;
@@ -97,6 +108,13 @@ export class OfferList {
   });
 
   constructor() {
+    const app = inject(ApplicationRef);
+    effect(() => {
+      const next = this.visible();
+      const first = untracked(this.shown) === undefined;
+      if (first) this.shown.set(next);
+      else morph(app, () => this.shown.set(next));
+    });
     // address bar to form
     effect(() => {
       this.form.setValue(

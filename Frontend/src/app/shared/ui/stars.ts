@@ -75,7 +75,7 @@ export class Stars {
       cursor: pointer;
     }
     label:has(:focus-visible) {
-      outline: 3px solid var(--sky);
+      outline: 3px solid var(--sea);
       border-radius: 8px;
     }
     .on {
@@ -83,6 +83,15 @@ export class Stars {
     }
     .on ::ng-deep svg {
       fill: currentColor;
+    }
+    app-icon {
+      transition: transform 0.45s var(--spring);
+    }
+    label:hover app-icon {
+      transform: scale(1.22) rotate(-12deg);
+    }
+    label:active app-icon {
+      transform: scale(0.85);
     }
   `,
 })

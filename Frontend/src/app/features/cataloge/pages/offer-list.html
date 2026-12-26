@@ -1,6 +1,7 @@
-<div class="container page">
-  <div class="page-head">
-    <div>
+<header class="banner">
+  <app-live-scene [city]="city() ?? ''" />
+  <div class="container">
+    <div class="title">
       <h1>{{ heading() }}</h1>
       <p aria-live="polite">
         @if (offers(); as list) {
@@ -11,7 +12,12 @@
         }
       </p>
     </div>
-    <div class="row">
+  </div>
+</header>
+
+<div class="container page">
+  <div class="layout">
+    <div class="row tools">
       <button
         type="button"
         class="btn btn-line toggle"
@@ -29,9 +35,7 @@
         </select>
       </label>
     </div>
-  </div>
 
-  <div class="layout">
     <form
       class="filters form"
       [class.open]="filtersOpen()"
@@ -77,8 +81,8 @@
       <button type="button" class="btn-link" (click)="clear()">Clear filters</button>
     </form>
 
-    <div>
-      @if (visible(); as list) {
+    <div class="results">
+      @if (shown(); as list) {
         @if (list.length) {
           <div class="cards">
             @for (offer of list; track offer.id) {

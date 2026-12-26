@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { Empty } from '../../../shared/ui/empty';
+import { Flaps } from '../../../shared/ui/flaps';
 import { Icon } from '../../../shared/ui/icon';
 import { TRANSPORT_MODES, TransportMode, TransportationFilters } from '../cataloge.models';
 import { TransportationRow } from '../components/transportation-row';
@@ -11,7 +12,7 @@ import { TransportationService } from '../transportation.service';
 
 @Component({
   selector: 'app-transportation-search',
-  imports: [TransportationRow, Empty, Icon],
+  imports: [TransportationRow, Empty, Flaps, Icon],
   templateUrl: './transportation-search.html',
   styleUrl: './transportation-search.scss',
 })
@@ -31,6 +32,10 @@ export class TransportationSearch {
   });
   protected readonly onlyAvailable = signal(false);
 
+  /** The two cities on the board at the top. */
+  protected readonly fromCity = computed(() => this.cityOf(this.departureId()) ?? 'Anywhere');
+  protected readonly toCity = computed(() => this.cityOf(this.arrivalId()) ?? 'Anywhere');
+
   private readonly filters = computed<TransportationFilters>(() => ({
     mode: this.mode(),
     departureId: this.departureId() ? numberAttribute(this.departureId()) : undefined,
@@ -41,6 +46,10 @@ export class TransportationSearch {
   protected readonly trips = toSignal(
     toObservable(this.filters).pipe(switchMap((f) => this.service.search(f))),
   );
+
+  private cityOf(id: string | undefined): string | undefined {
+    return this.destinations().find((d) => `${d.id}` === id)?.city;
+  }
 
   protected set(name: 'mode' | 'departureId' | 'arrivalId' | 'date', value: string): void {
     this.router.navigate([], {

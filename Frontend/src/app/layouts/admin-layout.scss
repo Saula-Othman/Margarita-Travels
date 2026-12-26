@@ -52,7 +52,9 @@ aside {
 .panel-name {
   padding: 0.25rem 0.75rem 0.75rem;
   color: var(--white);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 nav {
@@ -72,7 +74,7 @@ nav {
   border-radius: var(--r-control);
   background: none;
   color: inherit;
-  font-weight: 500;
+  font-weight: 550;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -84,8 +86,22 @@ nav {
 }
 
 .menu a.active {
-  background: var(--sky-pale);
+  background: var(--lime);
   color: var(--ink);
+}
+
+.menu app-icon {
+  transition: transform 0.4s var(--spring);
+}
+.menu a:hover app-icon,
+.menu button:hover app-icon {
+  transform: scale(1.15) rotate(-6deg);
+}
+
+.menu :focus-visible,
+.top :focus-visible {
+  outline-color: var(--white);
+  outline-offset: -3px;
 }
 
 .bottom {

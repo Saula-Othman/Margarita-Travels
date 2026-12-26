@@ -1,12 +1,13 @@
-<div class="page-head">
-  <div>
-    <h1>Today</h1>
+<header class="sky">
+  <app-live-scene [city]="view" />
+  <div class="hello">
+    <h1>{{ greeting }}, {{ auth.user()?.firstName }}</h1>
     <p>{{ summary() }}</p>
   </div>
   <p class="received">
-    <span class="muted">Payments received</span> <span class="price">{{ received() | tnd }}</span>
+    <span>Payments received</span> <strong class="price">{{ received() | tnd }}</strong>
   </p>
-</div>
+</header>
 
 <div class="grid">
   <section class="panel">
@@ -79,7 +80,9 @@
         @for (s of seats(); track s.city) {
           <tr>
             <th scope="row">{{ s.city }}</th>
-            <td class="track"><span [style.width.%]="s.width"></span></td>
+            <td class="track">
+              <span [style.width.%]="s.width" [style.--i]="$index"></span>
+            </td>
             <td class="value">{{ s.seats }}</td>
           </tr>
         }

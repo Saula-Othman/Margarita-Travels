@@ -7,7 +7,7 @@ import { IconName } from './icons';
   selector: 'app-empty',
   imports: [Icon],
   template: `
-    <app-icon [name]="icon()" [size]="32" />
+    <app-icon [name]="icon()" [size]="28" />
     <h2>{{ heading() }}</h2>
     <p>{{ text() }}</p>
     <ng-content />
@@ -18,11 +18,20 @@ import { IconName } from './icons';
       justify-items: start;
       gap: 0.625rem;
       padding: 2.5rem clamp(1.25rem, 4vw, 2.5rem);
-      border: 1.5px dashed var(--line-strong);
+      border: 2px dashed var(--line-strong);
       border-radius: var(--r-panel);
     }
-    h2 {
-      font-size: var(--text-lg);
+    app-icon {
+      display: grid;
+      place-items: center;
+      width: 4rem;
+      height: 4rem;
+      margin-bottom: 0.375rem;
+      border-radius: 50%;
+      background: var(--lime);
+      outline: 1.5px solid rgb(7 38 59 / 28%);
+      outline-offset: -6px;
+      transform: rotate(-7deg);
     }
     p {
       color: var(--ink-soft);
