@@ -1,83 +1,56 @@
 import { Component, computed, input } from '@angular/core';
+import { Citrus } from './citrus';
+import { placeFor } from './places';
 
-export type SceneName =
-  'mosques' | 'peaks' | 'island' | 'arches' | 'dunes' | 'cliffs' | 'tower' | 'skyline';
-
-/** Scene and text color for each city. A city that is not listed gets one of the scenes automatically. */
-const BY_CITY: Record<string, SceneName> = {
-  istanbul: 'mosques',
-  zermatt: 'peaks',
-  djerba: 'island',
-  tunis: 'island',
-  rome: 'arches',
-  tozeur: 'dunes',
-  santorini: 'cliffs',
-  paris: 'tower',
-  dubai: 'skyline',
-};
-const ALL: SceneName[] = [
-  'island',
-  'skyline',
-  'peaks',
-  'mosques',
-  'arches',
-  'dunes',
-  'cliffs',
-  'tower',
-];
-/** Scenes with a dark sky need white text on top. */
-const DARK: SceneName[] = ['tower', 'skyline', 'dunes'];
-
-export function sceneFor(city: string): SceneName {
-  const key = city.trim().toLowerCase();
-  const sum = [...key].reduce((total, letter) => total + letter.charCodeAt(0), 0);
-  return BY_CITY[key] ?? ALL[sum % ALL.length];
+/** Name of the drawing used for a city. */
+export function sceneFor(city: string): string {
+  return placeFor(city).scene;
 }
 
-export function sceneIsDark(city: string): boolean {
-  return DARK.includes(sceneFor(city));
+/** The sky is dark at the top in every scene: put white text on it. Kept for the pages that ask. */
+export function sceneIsDark(_city: string): boolean {
+  return true;
 }
 
 /**
- * Flat illustration of a destination, like a printed travel poster. Each scene has its own hour of the day.
+ * Picture of a destination: sky, citrus sun and three layers that move apart when you point at them.
  * It fills its parent: give the parent position: relative and a size. To use a real photo instead, pass [photo]="url".
  */
 @Component({
   selector: 'app-scene',
-
-  templateUrl: './scene.html',
-  styles: `
-    /* fills its parent, which needs position: relative and a size */
-    :host {
-      position: absolute;
-      inset: 0;
-      display: block;
-      overflow: hidden;
-    }
-    svg,
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
+  imports: [Citrus],
+  template: `
+    @if (photo(); as url) {
+      <img class="photo" [src]="url" alt="" loading="lazy" />
+    } @else {
+      <span class="halo"></span>
+      <app-citrus class="sun" [fruit]="place().fruit" />
+      @for (layer of layers; track layer) {
+        <img
+          [class]="layer"
+          [src]="'scenes/' + place().scene + '-' + layer + '.svg'"
+          width="1600"
+          height="900"
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
+      }
     }
   `,
+  styleUrl: './scene.scss',
+  host: {
+    '[style.--s0]': 'place().sky[0]',
+    '[style.--s1]': 'place().sky[1]',
+    '[style.--s2]': 'place().sky[2]',
+    '[style.--glow]': 'place().glow',
+    '[style.--x]': "place().sun[0] + '%'",
+    '[style.--y]': "place().sun[1] + '%'",
+  },
 })
 export class Scene {
   readonly city = input.required<string>();
   readonly photo = input<string>();
-  protected readonly scene = computed(() => sceneFor(this.city()));
-
-  protected readonly arches = [0, 1, 2, 3, 4, 5, 6];
-  protected readonly windows = Array.from({ length: 46 }, (_, i) => ({
-    x: 14 + ((i * 67) % 372),
-    y: 436 + ((i * 29) % 56),
-  }));
-  protected readonly lights = Array.from({ length: 70 }, (_, i) => ({
-    c: i % 5,
-    r: Math.floor(i / 5),
-  })).filter((l) => (l.c * 7 + l.r * 5) % 3 !== 0);
-  protected readonly stars = Array.from({ length: 34 }, (_, i) => ({
-    x: (i * i * 37 + i * 61) % 400,
-    y: 14 + ((i * i * 23 + i * 97) % 236),
-  }));
+  protected readonly place = computed(() => placeFor(this.city()));
+  protected readonly layers = ['far', 'mid', 'near'] as const;
 }

@@ -1,10 +1,10 @@
 .box {
   display: grid;
-  max-width: 56rem;
+  max-width: 62rem;
   margin-inline: auto;
 
   @media (min-width: 760px) {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   }
 }
 
@@ -12,16 +12,82 @@
   display: grid;
   align-content: center;
   gap: 1.25rem;
-  padding: clamp(1.5rem, 5vw, 3rem);
+  padding: clamp(1.5rem, 5vw, 3.25rem);
 }
 
-.art {
-  position: relative;
-  min-height: 34rem;
+/* ---------- The window of the plane ---------- */
+.cabin {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.25rem;
+  padding: 2rem 1rem;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0 1.5rem,
+      rgb(124 148 163 / 22%) 1.5rem calc(1.5rem + 1px),
+      transparent calc(1.5rem + 1px)
+    ),
+    linear-gradient(#eef4f8, #d9e6ee);
+
+  p {
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
 
   @media (max-width: 759px) {
-    display: none;
+    grid-row: 1;
+    padding: 1.25rem 1rem 0.75rem;
+
+    p {
+      display: none;
+    }
   }
+}
+
+.window {
+  position: relative;
+  width: clamp(7.5rem, 26vw, 18.5rem);
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: clamp(9px, 1.6vw, 18px) solid var(--white);
+  border-radius: 46% / 36%;
+  box-shadow:
+    0 0 0 3px #c3d4df,
+    0 14px 30px rgb(7 38 59 / 22%),
+    inset 0 0 0 5px #a9bfcd;
+  isolation: isolate;
+
+  @media (max-width: 759px) {
+    aspect-ratio: 5 / 6;
+  }
+}
+
+.shade {
+  position: absolute;
+  inset: -2px;
+  background:
+    linear-gradient(transparent calc(100% - 3px), rgb(7 38 59 / 16%) 0),
+    repeating-linear-gradient(#f7fafc 0 22px, #e8f0f5 22px 24px);
+  transform: translateY(-88%);
+  transition: transform 0.6s var(--ease);
+
+  /* the little handle */
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 5%;
+    width: 34%;
+    height: 9px;
+    margin-left: -17%;
+    border-radius: 9px;
+    background: #a9bfcd;
+  }
+}
+.shut .shade {
+  transform: none;
 }
 
 .password {

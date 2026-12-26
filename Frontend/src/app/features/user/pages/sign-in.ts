@@ -4,11 +4,12 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { KEYCLOAK } from '../../../core/auth/keycloak.config';
 import { Icon } from '../../../shared/ui/icon';
-import { Scene } from '../../../shared/ui/scene';
+import { LiveScene } from '../../../shared/ui/live-scene';
+import { STOPS, stopAt, tunisHour } from '../../../shared/ui/places';
 
 @Component({
   selector: 'app-sign-in',
-  imports: [ReactiveFormsModule, Icon, Scene],
+  imports: [ReactiveFormsModule, Icon, LiveScene],
   templateUrl: './sign-in.html',
   styleUrl: './sign-in.scss',
 })
@@ -24,6 +25,10 @@ export class SignIn {
   /** The test accounts are never shown in the final version (npm run build). */
   protected readonly testing = isDevMode();
   protected readonly showPassword = signal(false);
+  /** The shade of the window goes down while a hidden password is typed. */
+  protected readonly typing = signal(false);
+  /** What you see from your seat depends on the time in Tunis. */
+  protected readonly view = STOPS[stopAt(tunisHour())].city;
   protected readonly sending = signal(false);
   protected readonly error = signal('');
 

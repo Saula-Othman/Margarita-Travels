@@ -1,11 +1,30 @@
 <div class="container page">
   <div class="layout">
     <section class="balance">
-      <h1>You have {{ account()?.points ?? 0 | number }} points</h1>
-      <p>
-        You earn one point for every 10 TND you pay. They are added when the payment is confirmed.
-      </p>
-      <a routerLink="/offers" class="btn">Find an offer</a>
+      <div class="dial">
+        <app-citrus fruit="lime" [filled]="segments()" />
+      </div>
+      <div class="say">
+        <h1>
+          You have <span class="count">{{ shown() | number }}</span> points
+        </h1>
+        @if (account(); as a) {
+          <p class="slices">
+            @for (slice of slices(); track $index) {
+              <app-citrus fruit="lime" [style.--i]="$index" />
+            }
+            <span>
+              {{ slices().length }} full {{ slices().length === 1 ? 'slice' : 'slices' }} and
+              {{ segments() }} {{ segments() === 1 ? 'segment' : 'segments' }}. Each segment is 10
+              points.
+            </span>
+          </p>
+        }
+        <p>
+          You earn one point for every 10 TND you pay. They are added when the payment is confirmed.
+        </p>
+        <a routerLink="/offers" class="btn">Find an offer</a>
+      </div>
     </section>
 
     <section class="panel stack">
@@ -17,9 +36,11 @@
       </form>
       <div aria-live="polite">
         @if (promo(); as p) {
-          <p class="good with-icon">
-            <app-icon name="circle-check" />{{ p.discountPct }}% off until
-            {{ p.expiresAt | date: 'd MMMM y' }}
+          <p class="found" animate.enter="found-in">
+            <span class="sticker"
+              ><strong>{{ p.discountPct }}% off</strong></span
+            >
+            <span>{{ p.code }} works until {{ p.expiresAt | date: 'd MMMM y' }}.</span>
           </p>
         }
         @if (error()) {

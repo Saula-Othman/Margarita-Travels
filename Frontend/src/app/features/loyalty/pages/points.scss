@@ -2,24 +2,63 @@
   display: grid;
   gap: 2rem;
 
-  @media (min-width: 860px) {
-    grid-template-columns: 1.3fr 1fr;
-    align-items: stretch;
+  @media (min-width: 980px) {
+    grid-template-columns: 1.7fr 1fr;
+    align-items: start;
   }
 }
 
 .balance {
   display: grid;
-  align-content: center;
+  align-items: center;
+  gap: 2rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border-radius: var(--r-panel);
+  background: var(--lime);
+
+  @media (min-width: 680px) {
+    grid-template-columns: minmax(12rem, 17rem) 1fr;
+  }
+}
+
+.dial {
+  width: min(100%, 17rem);
+  margin-inline: auto;
+
+  app-citrus {
+    animation: arrive 1.3s var(--ease) backwards;
+  }
+}
+@keyframes arrive {
+  from {
+    transform: rotate(-220deg) scale(0.4);
+  }
+}
+
+.say {
+  display: grid;
   justify-items: start;
   gap: 1rem;
-  padding: clamp(1.75rem, 5vw, 3.5rem);
-  border-radius: var(--r-panel);
-  background: var(--sun-pale);
 
   h1 {
     font-size: var(--text-3xl);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
+  }
+}
+
+.slices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 600;
+
+  app-citrus {
+    width: 2.25rem;
+    animation: pop-in 0.6s var(--spring) backwards;
+  }
+  span {
+    margin-left: 0.25rem;
   }
 }
 
@@ -33,6 +72,12 @@
   }
 }
 
-.good {
-  color: var(--ok);
+.found {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.5rem;
+}
+.found-in {
+  animation: pop-in 0.7s var(--spring);
 }

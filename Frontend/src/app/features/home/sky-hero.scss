@@ -1,0 +1,369 @@
+:host {
+  --sun: clamp(4.75rem, 10cqw, 9.5rem);
+  position: relative;
+  display: block;
+  height: clamp(36rem, 100svh, 62rem);
+  overflow: hidden;
+  background: linear-gradient(var(--s0), var(--s1) 45%, var(--s2) 76%);
+  color: var(--white);
+  container-type: size;
+  /* nothing moves while it is off the screen */
+  content-visibility: auto;
+  isolation: isolate;
+}
+
+/* ---------- Sun and moon ---------- */
+.halo,
+.sun,
+.hint {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.halo {
+  width: calc(var(--sun) * 8.6);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--glow) 52%, transparent) 23.2%,
+    color-mix(in srgb, var(--glow) 33%, transparent) 23.4% 41.8%,
+    color-mix(in srgb, var(--glow) 21%, transparent) 42% 67.4%,
+    color-mix(in srgb, var(--glow) 11%, transparent) 67.6% 99.8%,
+    transparent
+  );
+}
+.sun {
+  width: calc(var(--sun) * 0.98);
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: pan-y;
+
+  &:focus-visible {
+    outline: 4px solid var(--white);
+    outline-offset: 6px;
+  }
+  /* easier to catch with a thumb */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: 50%;
+  }
+  app-citrus {
+    scale: 1;
+    transition: scale 0.6s var(--spring);
+  }
+  &:hover app-citrus {
+    scale: 1.06;
+  }
+}
+:host(.dragging) {
+  cursor: grabbing;
+  user-select: none;
+
+  .sun {
+    cursor: grabbing;
+  }
+  .sun app-citrus {
+    scale: 1.14;
+  }
+  .path {
+    opacity: 0.85;
+  }
+}
+.path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  opacity: 0.32;
+  transition: opacity 0.4s;
+  pointer-events: none;
+
+  path {
+    fill: none;
+    stroke: var(--white);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 0 14;
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+/* ---------- One city: far, name, mid, near ---------- */
+.place {
+  --size: min(88cqw / var(--em), 42cqh);
+}
+.place,
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.layer {
+  /* a little wider than the screen, so nothing shows when the layers slide */
+  inset-inline: -1.5%;
+
+  ::ng-deep svg {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+  }
+}
+.far {
+  translate: calc(var(--lean, 0) * -4px) 0;
+}
+.mid {
+  translate: calc(var(--lean, 0) * -9px) 0;
+}
+.near {
+  translate: calc(var(--lean, 0) * -18px) 0;
+}
+.layer,
+.words {
+  transition: translate 0.5s ease-out;
+}
+.words {
+  position: absolute;
+  top: 12.5cqh;
+  left: 50%;
+  width: calc(var(--em) * var(--size));
+  margin-left: calc(var(--em) * var(--size) / -2);
+  translate: calc(var(--lean, 0) * -6px) 0;
+  line-height: 1;
+}
+.verb {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  height: 1.3em;
+  margin-bottom: calc(7.5cqh - 1.3em);
+  font-size: clamp(1.375rem, 3.1cqw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.clock {
+  padding: 0.28em 0.5em 0.22em;
+  border-radius: 0.4em;
+  background: rgb(4 16 38 / 34%);
+  font: 600 0.72em/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.name {
+  display: block;
+  color: var(--tint);
+  font-size: var(--size);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0;
+  line-height: 0.8;
+  white-space: nowrap;
+
+  span {
+    display: inline-block;
+  }
+}
+
+/* The new city rises behind the horizon, layer after layer, then its name letter by letter */
+.rise {
+  animation: hold 1.5s;
+
+  .far {
+    animation: rise 0.9s var(--ease) backwards;
+  }
+  .mid {
+    animation: rise 1s 0.08s var(--ease) backwards;
+  }
+  .near {
+    animation: rise 1.1s 0.16s var(--ease) backwards;
+  }
+  .verb {
+    animation: appear 0.5s 0.3s backwards;
+  }
+  .name span {
+    animation: letter 0.95s calc(0.16s + var(--i) * 45ms) var(--ease) backwards;
+  }
+}
+.sink {
+  animation: hold 0.55s;
+
+  .layer {
+    animation: sink 0.5s ease-in forwards;
+  }
+  .verb,
+  .name {
+    animation: vanish 0.24s forwards;
+  }
+}
+@keyframes hold {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(58%);
+  }
+}
+@keyframes sink {
+  to {
+    transform: translateY(62%);
+    opacity: 0;
+  }
+}
+@keyframes letter {
+  from {
+    transform: translateY(115%) rotate(9deg);
+    opacity: 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+@keyframes vanish {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- On top of the picture ---------- */
+.hint {
+  display: grid;
+  width: calc(var(--sun) * 0.98);
+  aspect-ratio: 1;
+  place-content: center;
+  pointer-events: none;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.875rem 0.5rem 0.625rem;
+    border-radius: 2rem;
+    background: var(--white);
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: 650;
+    white-space: nowrap;
+    transform: translateX(calc(var(--sun) * 0.62 + 50%));
+    animation: nudge 1.8s ease-in-out infinite;
+  }
+  &.left > span {
+    transform: translateX(calc(var(--sun) * -0.62 - 50%));
+  }
+}
+@keyframes nudge {
+  50% {
+    translate: 9px 0;
+  }
+}
+.gone {
+  animation: vanish 0.2s forwards;
+}
+
+.foot {
+  position: absolute;
+  inset: auto 0 clamp(4.75rem, 10cqh, 6.25rem);
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 2rem;
+  background: rgb(4 16 38 / 62%);
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: rgb(255 255 255 / 18%);
+    }
+    &:focus-visible {
+      outline-color: var(--white);
+      outline-offset: -3px;
+    }
+  }
+}
+.now {
+  padding: 0 1rem 0 0.5rem;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sticker {
+  min-width: 8.5rem;
+  padding: 1.25rem 1.25rem 1.125rem;
+  font-size: var(--text-sm);
+  transition: rotate 0.5s var(--spring);
+
+  strong {
+    font-size: 1.75rem;
+  }
+  &:hover {
+    rotate: 7deg;
+  }
+  &:focus-visible {
+    outline: 4px solid var(--white);
+    outline-offset: 3px;
+  }
+}
+.stick {
+  animation: stick 0.8s 0.5s var(--spring) backwards;
+}
+@keyframes stick {
+  from {
+    transform: rotate(30deg) scale(0);
+  }
+}
+
+/* Phones: the sun has the top of the screen, the words come lower */
+@container (max-width: 640px) {
+  .halo,
+  .sun,
+  .hint,
+  .path {
+    translate: 0 -4.5cqh;
+  }
+  .words {
+    top: 22cqh;
+  }
+  .verb {
+    margin-bottom: 0.4em;
+  }
+  .now {
+    display: none;
+  }
+  .sticker {
+    min-width: 7.25rem;
+    padding: 1rem;
+
+    strong {
+      font-size: 1.375rem;
+    }
+  }
+}

@@ -27,7 +27,7 @@
 
       <ol class="messages" aria-label="Messages">
         @for (m of t.messages; track m.id) {
-          <li [class.mine]="m.sender === me()">
+          <li [class.mine]="m.sender === me()" animate.enter="arrive">
             <span class="small muted">{{
               m.sender === me()
                 ? 'You'

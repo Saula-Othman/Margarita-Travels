@@ -32,10 +32,13 @@
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="password"
               autocomplete="current-password"
+              (focus)="typing.set(true)"
+              (blur)="typing.set(false)"
             />
             <button
               type="button"
               class="icon-btn"
+              (mousedown)="$event.preventDefault()"
               [attr.aria-label]="showPassword() ? 'Hide the password' : 'Show the password'"
               (click)="showPassword.set(!showPassword())"
             >
@@ -49,7 +52,7 @@
         @if (error()) {
           <p class="error" role="alert">{{ error() }}</p>
         }
-        <button type="submit" class="btn btn-block" [disabled]="sending()">
+        <button type="submit" class="btn btn-sun btn-block" [disabled]="sending()">
           {{ sending() ? 'Signing in…' : 'Sign in' }}
         </button>
       </form>
@@ -62,6 +65,12 @@
         </p>
       }
     </div>
-    <div class="art"><app-scene city="Djerba" /></div>
+    <div class="cabin" aria-hidden="true">
+      <div class="window" [class.shut]="typing() && !showPassword()">
+        <app-live-scene [city]="view" />
+        <span class="shade"></span>
+      </div>
+      <p>{{ typing() && !showPassword() ? 'We are not looking.' : 'Seat 12A, window side.' }}</p>
+    </div>
   </div>
 </div>

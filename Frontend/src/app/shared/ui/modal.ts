@@ -36,12 +36,28 @@ import { Icon } from './icon';
       border: 0;
       border-radius: var(--r-panel);
       color: inherit;
+      box-shadow: 0 30px 70px rgb(4 16 38 / 40%);
+    }
+    dialog[open] {
+      animation: rise 0.45s var(--spring);
     }
     dialog::backdrop {
-      background: rgb(11 46 66 / 0.6);
+      background: rgb(4 16 38 / 0.62);
+      animation: dim 0.25s;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(2.5rem) scale(0.96);
+      }
+    }
+    @keyframes dim {
+      from {
+        opacity: 0;
+      }
     }
     .box {
-      padding: 1.25rem 1.5rem 1.5rem;
+      padding: 1.25rem 1.75rem 1.75rem;
     }
     header {
       display: flex;
