@@ -1,0 +1,286 @@
+/* Movement of the pictures. The classes are inside public/scenes/*.svg and only play under .alive,
+   so a card on a list costs nothing. Add .still to pause. */
+@media (prefers-reduced-motion: no-preference) {
+  .alive {
+    .sail {
+      animation: sail var(--d, 60s) linear var(--delay, 0s) infinite;
+    }
+    .cable {
+      animation: cable var(--d, 60s) linear var(--delay, 0s) infinite;
+    }
+    .ski {
+      animation: ski 9s linear infinite;
+    }
+    .bob {
+      animation: bob var(--d, 4s) ease-in-out infinite;
+    }
+    .sway {
+      animation: sway var(--d, 5s) ease-in-out infinite alternate;
+    }
+    .walk {
+      animation: walk calc(var(--d, 1.6s) / 2) ease-in-out var(--delay, 0s) infinite alternate;
+    }
+    .flap {
+      animation: flap var(--d, 0.9s) ease-in-out var(--delay, 0s) infinite;
+    }
+    .drift {
+      animation: drift var(--d, 16s) ease-in-out infinite alternate;
+    }
+    .shimmer {
+      animation: shimmer var(--d, 6s) ease-in-out var(--delay, 0s) infinite;
+    }
+    .smoke {
+      animation: smoke var(--d, 4s) ease-out var(--delay, 0s) infinite;
+    }
+    .steam {
+      animation: steam 3s ease-in-out infinite;
+    }
+    .spin {
+      animation: spin var(--d, 1s) linear infinite;
+    }
+    .snow {
+      animation: snow var(--d, 12s) linear var(--delay, 0s) infinite;
+    }
+    .glow {
+      animation: glow var(--d, 9s) ease-in-out var(--delay, 0s) infinite;
+    }
+    .twinkle {
+      animation: twinkle var(--d, 5s) ease-in-out var(--delay, 0s) infinite;
+    }
+    .blink {
+      animation: blink var(--d, 2s) steps(2, jump-none) infinite;
+    }
+    .flame {
+      animation: flame 0.5s ease-in-out infinite alternate;
+    }
+    .floaty {
+      animation: floaty 3s ease-in-out infinite;
+    }
+    .jet {
+      animation: jet var(--d, 3.6s) ease-in-out var(--delay, 0s) infinite;
+    }
+  }
+
+  .alive.still * {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes sail {
+  from {
+    transform: translateX(var(--from));
+  }
+  to {
+    transform: translateX(var(--to));
+  }
+}
+@keyframes cable {
+  from {
+    transform: translate(var(--x0), var(--y0));
+  }
+  to {
+    transform: translate(var(--x1), var(--y1));
+  }
+}
+@keyframes ski {
+  0% {
+    transform: translate(1010px, 686px) scale(-0.5, 0.5);
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  34% {
+    transform: translate(894px, 726px) scale(-0.7, 0.7);
+  }
+  40% {
+    transform: translate(894px, 734px) scale(0.72, 0.72);
+  }
+  50% {
+    transform: translate(904px, 756px) scale(0.8, 0.8);
+  }
+  56% {
+    transform: translate(896px, 772px) scale(-0.84, 0.84);
+  }
+  74% {
+    transform: translate(810px, 800px) scale(-1, 1);
+  }
+  96% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(700px, 860px) scale(-1.25, 1.25);
+    opacity: 0;
+  }
+}
+@keyframes bob {
+  50% {
+    transform: translateY(5px) rotate(-1deg);
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(calc(var(--amp, 2deg) * -1));
+  }
+  to {
+    transform: rotate(var(--amp, 2deg));
+  }
+}
+@keyframes walk {
+  from {
+    transform: rotate(-15deg);
+  }
+  to {
+    transform: rotate(15deg);
+  }
+}
+@keyframes flap {
+  50% {
+    transform: scaleY(0.3);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateX(calc(var(--amp, 26px) * -1));
+  }
+  to {
+    transform: translateX(var(--amp, 26px));
+  }
+}
+@keyframes shimmer {
+  0%,
+  100% {
+    transform: translateX(-14px);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateX(14px);
+    opacity: 1;
+  }
+}
+@keyframes smoke {
+  from {
+    transform: scale(0.5);
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(30px, -64px) scale(2.1);
+    opacity: 0;
+  }
+}
+@keyframes steam {
+  0%,
+  100% {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  50% {
+    transform: translateY(-6px);
+    opacity: 0.9;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes snow {
+  to {
+    transform: translate(var(--drift, 20px), 1860px);
+  }
+}
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.12;
+  }
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes blink {
+  to {
+    opacity: 0.15;
+  }
+}
+@keyframes flame {
+  from {
+    transform: scale(1.08, 0.88);
+  }
+  to {
+    transform: scale(0.88, 1.12);
+  }
+}
+@keyframes floaty {
+  50% {
+    transform: translateY(-9px) scale(1.07);
+  }
+}
+@keyframes jet {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* ---------- From one page to the next (View Transitions, ignored by older browsers) ---------- */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(root) {
+  animation: page-out 140ms ease-in both;
+}
+::view-transition-new(root) {
+  animation: page-in 320ms 80ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* cards that change places: the page behind them stays still */
+.reshuffle::view-transition-old(root) {
+  display: none;
+}
+.reshuffle::view-transition-new(root) {
+  animation: none;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Things that arrive after an action of the user (a new row, a message, an open panel) */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}

@@ -7,15 +7,27 @@ import { OfferCard } from '../cataloge/components/offer-card';
 import { Poster } from '../cataloge/components/poster';
 import { DestinationService } from '../cataloge/destination.service';
 import { OfferService } from '../cataloge/offer.service';
-import { HeroScene } from './hero-scene';
+import { Citrus } from '../../shared/ui/citrus';
 import { Icon } from '../../shared/ui/icon';
+import { STOPS } from '../../shared/ui/places';
+import { DeparturesBoard } from './departures-board';
+import { Deal, SkyHero } from './sky-hero';
 
 /** Order of the posters on the home page: from sunrise to night. */
-const HOURS = ['Istanbul', 'Zermatt', 'Djerba', 'Rome', 'Tozeur', 'Santorini', 'Paris', 'Dubai'];
+const HOURS = STOPS.map((s) => s.city);
 
 @Component({
   selector: 'app-home',
-  imports: [ReactiveFormsModule, RouterLink, OfferCard, Poster, HeroScene, Icon],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    Citrus,
+    DeparturesBoard,
+    Icon,
+    OfferCard,
+    Poster,
+    SkyHero,
+  ],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -40,6 +52,16 @@ export class Home {
       .sort((a, b) => HOURS.indexOf(a.destination.city) - HOURS.indexOf(b.destination.city)),
   );
 
+  /** Number of offers and first price of each city, for the sticker on the sky. */
+  protected readonly deals = computed<Record<string, Deal>>(() =>
+    Object.fromEntries(
+      this.posters().map((p) => [
+        p.destination.city,
+        { destinationId: p.destination.id, count: p.count, from: p.from },
+      ]),
+    ),
+  );
+
   protected readonly almostFull = computed(() =>
     [...this.offers()].sort((a, b) => a.availableSeats - b.availableSeats).slice(0, 4),
   );
@@ -49,6 +71,19 @@ export class Home {
     destinationId: '',
     maxPrice: '',
   });
+
+  protected chosenCity(): string {
+    const id = Number(this.form.controls.destinationId.value);
+    return this.destinations().find((d) => d.id === id)?.city ?? '';
+  }
+
+  protected slide(strip: HTMLElement, direction: 1 | -1): void {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    strip.scrollBy({
+      left: direction * strip.clientWidth * 0.7,
+      behavior: calm ? 'instant' : 'smooth',
+    });
+  }
 
   protected search(): void {
     const { destinationId, maxPrice } = this.form.getRawValue();

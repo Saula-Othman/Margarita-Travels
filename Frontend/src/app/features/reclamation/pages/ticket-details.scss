@@ -16,6 +16,14 @@
     max-width: 85%;
   }
 
+  .arrive {
+    transform-origin: 0 100%;
+    animation: pop-in 0.5s var(--spring);
+  }
+  .arrive.mine {
+    transform-origin: 100% 100%;
+  }
+
   p {
     margin-top: 0.25rem;
     padding: 0.75rem 1rem;
@@ -33,7 +41,7 @@
     p {
       border-color: transparent;
       border-radius: var(--r-panel) 2px var(--r-panel) var(--r-panel);
-      background: var(--sky-pale);
+      background: var(--lime);
       text-align: left;
     }
   }

@@ -1,7 +1,6 @@
 .picture {
   position: relative;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--r-poster);
+  height: clamp(17rem, 54vh, 32rem);
   overflow: hidden;
 }
 
@@ -17,6 +16,10 @@
 .where {
   margin-top: 0.5rem;
   font-size: var(--text-lg);
+}
+
+.earn app-citrus {
+  width: 1.375rem;
 }
 
 .big {
@@ -55,6 +58,7 @@ section h2 {
 /* on phones, the price and the button stay at the bottom of the screen */
 @media (max-width: 899px) {
   .buy {
+    box-shadow: 0 10px 30px rgb(7 38 59 / 22%);
     position: sticky;
     bottom: 0.75rem;
     z-index: 5;
@@ -63,6 +67,10 @@ section h2 {
 
     > p {
       display: none;
+    }
+
+    .earn app-citrus {
+      width: 1.375rem;
     }
 
     .big {

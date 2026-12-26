@@ -1,46 +1,87 @@
 :root {
-  /* Sea: text, links, main buttons */
-  --ink: #0b2e42;
-  --ink-soft: #46606f;
-  --sea: #0369a1;
-  --sea-dark: #075985;
-  --sky: #0ea5e9;
-  --sky-pale: #d9effa;
-  --mist: #f0f9ff;
+  /* Sea: text, links, secondary buttons */
+  --ink: #07263b;
+  --ink-soft: #4a6678;
+  --sea: #0b62a0;
+  --sea-dark: #084b7c;
+  --sky: #2ba6e8;
+  --sky-pale: #ddf1fc;
+  --mist: #f4fafc;
 
-  /* Sun: only for the one action that matters on a page, and for "few seats left" */
-  --sun: #cc4409;
-  --sun-dark: #a83606;
-  --sun-pale: #ffe9dc;
+  /* Citrus. Sun = the one action that matters on a page (always with ink text on it).
+     Lime = prices, points and highlights (ink text too). Guava = small touches only. */
+  --sun: #ff8a1f;
+  --sun-dark: #a84300;
+  --sun-pale: #ffe9d1;
+  --lime: #c7ef3e;
+  --lime-dark: #4f6b00;
+  --lime-pale: #f0fad0;
+  --guava: #ff5c7a;
+  --guava-pale: #ffe3e8;
 
   /* Neutral */
   --white: #ffffff;
-  --line: #c9dfeb;
-  --line-strong: #86a5b6;
+  --line: #d3e4ed;
+  --line-strong: #7c94a3;
 
   /* Status */
   --ok: #17694a;
   --ok-pale: #dcf3e8;
-  --warn: #8a5300;
+  --warn: #7f4d00;
   --warn-pale: #fff0cf;
-  --danger: #b42318;
-  --danger-pale: #fde7e4;
+  --danger: #b3261e;
+  --danger-pale: #ffe3e0;
 
-  /* Type */
-  --font-display: 'Poppins', system-ui, sans-serif;
-  --font-body: 'Inter Variable', system-ui, sans-serif;
+  /* Type: Sansita is the font of the fruit crates, B612 Mono the one of the departures board */
+  --font-display: 'Sansita', 'Trebuchet MS', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', system-ui, sans-serif;
+  --font-board: 'B612 Mono', ui-monospace, monospace;
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.1875rem;
   --text-xl: 1.5rem;
-  --text-2xl: 2rem;
-  --text-3xl: clamp(2.25rem, 1.4rem + 3.2vw, 3.75rem);
+  --text-2xl: 2.125rem;
+  --text-3xl: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
 
   /* Shape: posters are printed paper (sharp), controls are soft */
   --r-poster: 4px;
-  --r-control: 10px;
-  --r-panel: 16px;
+  --r-control: 12px;
+  --r-panel: 20px;
 
-  --page: 1200px;
-  --gutter: clamp(1rem, 4vw, 2rem);
+  /* Motion: the same speeds everywhere */
+  --fast: 160ms;
+  --base: 320ms;
+  --slow: 720ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.077,
+    1.121,
+    1.149 24.3%,
+    1.159,
+    1.163,
+    1.161,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.991,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1.004 83.8%,
+    1
+  );
+
+  --page: 1240px;
+  --gutter: clamp(1rem, 4vw, 2.25rem);
 }

@@ -31,7 +31,35 @@ code {
   gap: 0.375rem;
 }
 
-.scenes div {
+.fruits {
+  margin-bottom: 1.5rem;
+
+  app-citrus {
+    width: 4rem;
+  }
+}
+
+app-route-line {
+  margin-top: 1.5rem;
+}
+
+.live {
+  position: relative;
+  height: 20rem;
+  margin-block: 0.75rem 1rem;
+}
+
+.scenes button {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scenes span {
   position: relative;
   aspect-ratio: 4 / 5;
 }

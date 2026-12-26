@@ -1,13 +1,7 @@
-<section class="hero">
-  <app-hero-scene class="art" />
-  <div class="container words">
-    <h1><span>Leave from Tunis,</span> <span>wake up somewhere else</span></h1>
-    <p>Flights, hotels and tours, booked in a few minutes.</p>
-  </div>
-</section>
+<app-sky-hero #sky [deals]="deals()" />
 
-<div class="container">
-  <form class="search panel" [formGroup]="form" (ngSubmit)="search()" aria-label="Search offers">
+<div class="container dock">
+  <form class="search" [formGroup]="form" (ngSubmit)="search()" aria-label="Search offers">
     <fieldset class="types">
       <legend class="sr-only">What are you looking for?</legend>
       <label [class.on]="type() === ''">
@@ -17,7 +11,8 @@
           class="sr-only"
           [checked]="type() === ''"
           (change)="type.set('')"
-        />Everything
+        />
+        <app-icon name="luggage" [size]="18" />Everything
       </label>
       @for (t of types; track t.value) {
         <label [class.on]="type() === t.value">
@@ -35,7 +30,12 @@
     <div class="fields">
       <div class="field">
         <label for="home-destination">Where to</label>
-        <select id="home-destination" class="input" formControlName="destinationId">
+        <select
+          id="home-destination"
+          class="input"
+          formControlName="destinationId"
+          (change)="sky.goToCity(chosenCity())"
+        >
           <option value="">Anywhere</option>
           @for (d of destinations(); track d.id) {
             <option [value]="d.id">{{ d.city }}, {{ d.country }}</option>
@@ -56,27 +56,39 @@
   </form>
 </div>
 
-<section class="container block">
-  <div class="page-head">
+<section class="hours">
+  <div class="container page-head">
     <div>
-      <h2>From sunrise in Istanbul to night in Dubai</h2>
-      <p>Pick the hour you like. Prices are for one person.</p>
+      <h2 class="title-lg">Pick your hour</h2>
+      <p>Sunrise in Istanbul, midnight in Dubai. Prices are for one person.</p>
+    </div>
+    <div class="row">
+      <button type="button" class="round" aria-label="Earlier" (click)="slide(strip, -1)">
+        <app-icon name="chevron-left" />
+      </button>
+      <button type="button" class="round" aria-label="Later" (click)="slide(strip, 1)">
+        <app-icon name="chevron-right" />
+      </button>
     </div>
   </div>
-  <div class="posters">
+  <div #strip class="strip" tabindex="0" role="group" aria-label="Cities, from morning to night">
     @for (p of posters(); track p.destination.id) {
       <app-poster [destination]="p.destination" [count]="p.count" [from]="p.from" />
     }
   </div>
 </section>
 
-<section class="container block">
+<section class="airport">
+  <div class="container"><app-departures-board /></div>
+</section>
+
+<section class="container last">
   <div class="page-head">
     <div>
-      <h2>Almost full</h2>
+      <h2 class="title-lg">Almost full</h2>
       <p>The offers with the fewest seats left.</p>
     </div>
-    <a routerLink="/offers">See all offers</a>
+    <a routerLink="/offers" class="btn btn-line">See all offers</a>
   </div>
   <div class="cards">
     @for (offer of almostFull(); track offer.id) {
@@ -86,11 +98,12 @@
 </section>
 
 <section class="points">
-  <div class="container row between">
-    <div>
-      <h2>Every 10 TND gives you one point</h2>
+  <div class="container">
+    <div class="say">
+      <h2 class="title-lg">Every 10 TND gives you one point</h2>
       <p>Points are added as soon as your payment is confirmed.</p>
+      <a routerLink="/points" class="btn">See my points</a>
     </div>
-    <a routerLink="/points" class="btn btn-line">See my points</a>
   </div>
+  <app-citrus fruit="lime" class="wheel" />
 </section>

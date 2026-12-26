@@ -1,8 +1,11 @@
 /* Margarita Agency: design system.
-   Colors and sizes live in _tokens.scss. Use the variables, never raw hex values in components. */
-@use '@fontsource/poppins/latin-500.css';
-@use '@fontsource/poppins/latin-600.css';
-@use '@fontsource-variable/inter/wght.css';
+   Colors, sizes and speeds live in _tokens.scss. Use the variables, never raw hex values in components. */
+@use '@fontsource/sansita/latin-700.css';
+@use '@fontsource/sansita/latin-800.css';
+@use '@fontsource/sansita/latin-900-italic.css';
+@use '@fontsource-variable/figtree/wght.css';
+@use '@fontsource/b612-mono/latin-400.css';
 @use 'styles/tokens';
 @use 'styles/base';
 @use 'styles/components';
+@use 'styles/motion';

@@ -12,7 +12,13 @@
     <article class="panel invoice stack-lg">
       <div class="row between">
         <app-logo />
-        <app-badge [status]="d.invoice.payment.status" />
+        @if (d.invoice.payment.status === 'PAID') {
+          <span class="stamp">
+            <strong>Paid</strong>{{ d.invoice.issuedAt | date: 'dd.MM.y' }}
+          </span>
+        } @else {
+          <app-badge [status]="d.invoice.payment.status" />
+        }
       </div>
       <div>
         <h1>Invoice {{ d.invoice.id }}</h1>

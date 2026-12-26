@@ -1,9 +1,49 @@
+/* ---------- Picture of the chosen city ---------- */
+.banner {
+  position: relative;
+  display: grid;
+  align-items: end;
+  height: clamp(15rem, 40vh, 23rem);
+  color: var(--white);
+
+  .container {
+    position: relative;
+    padding-bottom: 1.5rem;
+  }
+}
+.title {
+  display: inline-grid;
+  gap: 0.25rem;
+  max-width: 100%;
+  padding: 1rem 1.5rem 1rem 1.25rem;
+  border-radius: var(--r-panel);
+  background: rgb(5 24 46 / 78%);
+
+  h1 {
+    font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  }
+}
+
+.page {
+  padding-top: 1.75rem;
+}
+
 .layout {
   display: grid;
-  gap: 2rem;
+  gap: 1.25rem 2.25rem;
 
   @media (min-width: 900px) {
     grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+}
+
+.tools {
+  justify-content: space-between;
+
+  @media (min-width: 900px) {
+    grid-column: 2;
+    justify-content: end;
   }
 }
 
@@ -45,7 +85,8 @@
 
   .filters {
     position: sticky;
-    top: 6rem;
+    top: 6.25rem;
+    grid-row: 1 / span 2;
     align-self: start;
   }
 }
@@ -53,5 +94,8 @@
 @media (max-width: 899px) {
   .filters:not(.open) {
     display: none;
+  }
+  .filters.open {
+    animation: slide-in var(--base) var(--ease);
   }
 }

@@ -1,11 +1,15 @@
-<div class="container page">
-  <div class="page-head">
-    <div>
-      <h1>Transport</h1>
-      <p>Planes, trains, buses and ferries between our destinations.</p>
-    </div>
+<header class="hall">
+  <div class="container">
+    <h1>
+      <app-flaps [text]="fromCity()" [length]="9" />
+      <app-icon name="plane" [size]="34" />
+      <app-flaps [text]="toCity()" [length]="9" [delay]="250" />
+    </h1>
+    <p>Planes, trains, buses and ferries between our destinations.</p>
   </div>
+</header>
 
+<div class="container page">
   <form class="panel filters" aria-label="Search transport" (submit)="$event.preventDefault()">
     <div class="field">
       <label for="from">From</label>
@@ -64,9 +68,9 @@
           />Hide full trips</label
         >
       </div>
-      <div class="stack">
+      <div class="stack printer">
         @for (trip of list; track trip.id) {
-          <app-transportation-row [trip]="trip" />
+          <app-transportation-row [trip]="trip" [style.--i]="$index" animate.enter="print" />
         }
       </div>
     } @else {

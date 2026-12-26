@@ -1,8 +1,47 @@
+/* ---------- The board of the departure hall ---------- */
+.hall {
+  padding-block: clamp(2rem, 5vw, 3.5rem) 6.5rem;
+  background: var(--ink);
+  color: var(--white);
+
+  h1 {
+    --flap: clamp(1.45rem, 3.7vw, 2.75rem);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    color: #ffc861;
+  }
+  app-icon {
+    color: var(--lime);
+    transform: rotate(45deg);
+  }
+  p {
+    margin-top: 1.25rem;
+    color: #c3d9e6;
+  }
+}
+
+.page {
+  position: relative;
+  margin-top: -4.5rem;
+  padding-top: 0;
+}
+
 .filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: end;
   gap: 1rem 0.5rem;
+  border-color: transparent;
+  box-shadow: 0 18px 40px rgb(7 38 59 / 18%);
+
+  .icon-btn app-icon {
+    transition: rotate 0.5s var(--spring);
+  }
+  .icon-btn:hover app-icon {
+    rotate: 180deg;
+  }
 
   @media (min-width: 900px) {
     grid-template-columns: 1.2fr auto 1.2fr 1fr 1fr;
@@ -26,5 +65,19 @@
     width: 1.25rem;
     height: 1.25rem;
     accent-color: var(--sea);
+  }
+}
+
+/* new results come out of the printer, one ticket after the other */
+.print {
+  animation: print 0.5s calc(min(var(--i), 6) * 60ms) var(--ease) backwards;
+}
+@keyframes print {
+  from {
+    clip-path: inset(0 -1rem 100%);
+    transform: translateY(-1.75rem);
+  }
+  to {
+    clip-path: inset(0 -1rem -1.5rem);
   }
 }

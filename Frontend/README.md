@@ -38,7 +38,7 @@ Each member works only in their own folder in `src/app/features`.
 | Module | Folder | Client pages | Back office pages |
 |---|---|---|---|
 | Cataloge (Othman) | `cataloge` | `/offers`, `/offers/:id`, `/transport` | `/admin/offers`, `/admin/destinations`, `/admin/transport` |
-| Booking (Aziz) | `booking` | `/bookings`, `/bookings/new/:offerId` | none |
+| Booking (Aziz) | `booking` | `/bookings`, `/bookings/:id`, `/bookings/new/:offerId` | `/admin/bookings`, `/admin/cancellation-policies` |
 | Payment (Omaima) | `payment` | `/checkout/:bookingId`, `/invoices/:id` | `/admin/payments` |
 | Reviews (Mohamed H.) | `reviews` | inside `/offers/:id` | `/admin/reviews` |
 | Reclamation (Bilel) | `reclamation` | `/claims`, `/claims/:id` | `/admin/claims` |
@@ -61,19 +61,50 @@ Shared by everyone (tell the team before you change it):
 src/app/core/       sign-in, protection by role, sample data
 src/app/layouts/    header, footer, back office menu
 src/app/shared/ui/  popup, message, badge, stars, pagination, icons, pictures
-src/styles/         colors, fonts, buttons, forms, tables
+src/styles/         colors, fonts, buttons, forms, tables, movement
+public/scenes/      drawings of the cities
 ```
 
 **Open http://localhost:4200/ui-kit to see every shared part.** Reuse them, so all modules look the same.
 
-## Rules for the design
+## The design
 
-- Colors and sizes come from `src/styles/_tokens.scss`. Never write a color like `#0369a1` in a page.
-- Orange button (`btn btn-sun`): once per page, for the main action only.
+**Idea:** Margarita is a citrus drink, so the sun is a slice of citrus. It changes with the hour: grapefruit at sunrise, lemon at noon, blood orange at sunset, lime for the moon.
+
+| Thing | Meaning | How to use it |
+|---|---|---|
+| Poster | a destination | `<app-poster>` |
+| Ticket | a trip or a booking | `class="ticket"`, with a `.stub` |
+| Fruit sticker | a price, or the last seats | `class="sticker"` or `sticker sticker-guava` |
+| Airport board | live departures | `<app-flaps text="TUNIS" [length]="9" />` |
+| Slice | the logo, the sun, the points | `<app-citrus fruit="lime" [filled]="3" />` |
+
+Rules:
+
+- Colors, sizes and speeds come from `src/styles/_tokens.scss`. Never write a color like `#0b62a0` in a page.
+- Orange (`btn btn-sun`) and lime backgrounds always have dark text.
+- Orange button: once per page, for the main action only.
 - A button says what it does: "Save the offer", not "Submit".
 - Ask before deleting, with `<app-confirm>`.
 - `offer-admin` is the model for a back office page: table, search, form in a popup, confirmation.
-- The pictures of the cities are drawings in `shared/ui/scene.html`. A new city gets one automatically. To use a photo: `<app-scene [city]="city" [photo]="url" />`.
+
+### Pictures
+
+The drawings are in `public/scenes`: three layers for each city (`far`, `mid`, `near`).
+
+- In a list: `<app-scene [city]="city" />`. Light, it opens when you point at the card.
+- At the top of a page: `<app-live-scene [city]="city" />`. Boats, camels and cable cars move. One per page.
+- Both fill their parent: give it `position: relative` and a size.
+- A new city gets the island automatically. To give it its own hour and sentence, add it in `shared/ui/places.ts`.
+- To use a photo: `<app-scene [city]="city" [photo]="url" />`.
+
+### Movement
+
+- One or two moving things per page, no more. Use `--fast`, `--base`, `--slow`, `--ease` and `--spring`.
+- Animate only `transform` and `opacity`: the rest is slow.
+- For something that appears after a click: `animate.enter="my-class"` on the element.
+- To move the cards of a list to their new place: `morph(app, () => ...)`, see `offer-list.ts`.
+- Users can turn off animations in Windows (Settings, Accessibility, Visual effects). The site follows this setting: check your page with it.
 
 ## Connect my module to the real API
 

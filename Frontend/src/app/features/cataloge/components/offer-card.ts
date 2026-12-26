@@ -11,7 +11,14 @@ import { SeatsLeft } from './seats-left';
   imports: [RouterLink, Icon, Scene, SeatsLeft, TndPipe],
   template: `
     <article>
-      <div class="art"><app-scene [city]="offer().destination.city" /></div>
+      <div class="art" [style.view-transition-name]="'offer-art-' + offer().id">
+        <app-scene [city]="offer().destination.city" />
+      </div>
+      @if (offer().availableSeats > 0 && offer().availableSeats <= 5) {
+        <span class="sticker sticker-guava" aria-hidden="true">
+          <span>only</span><strong>{{ offer().availableSeats }} left</strong>
+        </span>
+      }
       <div class="body">
         <h3>
           <a [routerLink]="['/offers', offer().id]">{{ offer().title }}</a>
@@ -30,19 +37,40 @@ import { SeatsLeft } from './seats-left';
     :host {
       display: block;
     }
+    /* opening an offer: only the picture travels. Sorting the list: the whole card does. */
+    :host-context(.reshuffle) {
+      view-transition-name: var(--card);
+
+      .art {
+        view-transition-name: none !important;
+      }
+    }
     article {
       position: relative;
       display: flex;
       flex-direction: column;
       height: 100%;
       overflow: hidden;
-      border: 1px solid var(--line);
       border-radius: var(--r-panel);
       background: var(--white);
+      box-shadow: 0 0 0 1px var(--line);
+      transition: box-shadow var(--base);
+    }
+    article:hover {
+      box-shadow:
+        0 0 0 1px var(--line),
+        0 18px 32px rgb(7 38 59 / 14%);
     }
     .art {
       position: relative;
       aspect-ratio: 16 / 10;
+      overflow: hidden;
+    }
+    .sticker {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      min-width: 5.5rem;
     }
     .body {
       display: flex;
@@ -66,7 +94,7 @@ import { SeatsLeft } from './seats-left';
       text-underline-offset: 0.15em;
     }
     article:has(a:focus-visible) {
-      outline: 3px solid var(--sky);
+      outline: 3px solid var(--sea);
       outline-offset: 2px;
     }
     a:focus-visible {
@@ -84,6 +112,7 @@ import { SeatsLeft } from './seats-left';
       font-size: var(--text-xl);
     }
   `,
+  host: { '[style.--card]': "'offer-' + offer().id" },
 })
 export class OfferCard {
   readonly offer = input.required<Offer>();

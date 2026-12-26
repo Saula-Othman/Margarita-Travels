@@ -23,6 +23,7 @@
     <div class="row">
       <button type="button" class="btn btn-sun">.btn .btn-sun</button>
       <button type="button" class="btn">.btn</button>
+      <button type="button" class="btn btn-lime">.btn .btn-lime</button>
       <button type="button" class="btn btn-line">.btn .btn-line</button>
       <button type="button" class="btn btn-danger">.btn .btn-danger</button>
       <button type="button" class="btn" disabled>disabled</button>
@@ -94,6 +95,22 @@
   </section>
 
   <section>
+    <h2>Slices, stickers, flaps and route</h2>
+    <div class="row fruits">
+      @for (f of fruits; track f) {
+        <app-citrus [fruit]="f" />
+      }
+      <app-citrus fruit="lime" [filled]="3" />
+    </div>
+    <div class="row">
+      <span class="sticker"><span>from</span><strong>890 TND</strong><span>2 offers</span></span>
+      <span class="sticker sticker-guava"><span>only</span><strong>3 left</strong></span>
+      <app-flaps [text]="city()" [length]="9" />
+    </div>
+    <app-route-line from="Tunis" [to]="city()" />
+  </section>
+
+  <section>
     <h2>Ticket</h2>
     <article class="ticket">
       <div>
@@ -113,13 +130,14 @@
   </section>
 
   <section>
-    <h2>Destination pictures</h2>
+    <h2>Pictures</h2>
+    <p class="small muted">Click a city to see it move in the big picture.</p>
+    <div class="live"><app-live-scene [city]="city()" [name]="true" /></div>
     <div class="scenes">
       @for (c of cities; track c) {
-        <figure>
-          <div><app-scene [city]="c" /></div>
-          <figcaption>{{ c }}</figcaption>
-        </figure>
+        <button type="button" (click)="city.set(c)">
+          <span><app-scene [city]="c" /></span>{{ c }}
+        </button>
       }
     </div>
   </section>
