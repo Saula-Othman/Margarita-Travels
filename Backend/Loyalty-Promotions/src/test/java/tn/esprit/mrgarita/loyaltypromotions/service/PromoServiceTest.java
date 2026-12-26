@@ -8,12 +8,14 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 import tn.esprit.mrgarita.loyaltypromotions.dto.PromoCodeRequest;
 import tn.esprit.mrgarita.loyaltypromotions.dto.PromoCodeResponse;
 import tn.esprit.mrgarita.loyaltypromotions.entity.PromoCode;
@@ -76,11 +78,24 @@ class PromoServiceTest {
     }
 
     @Test
-    void inactiveOrUnknownCodeIs404() {
-        when(repository.findById("OFF")).thenReturn(Optional.of(promo("OFF", NOW.plusSeconds(60), false)));
+    void unknownCodeIs404() {
         when(repository.findById("NOPE")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.validate("OFF")).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.validate("NOPE")).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void deactivatedCodeIs410() {
+        when(repository.findById("OFF")).thenReturn(Optional.of(promo("OFF", NOW.plusSeconds(60), false)));
+
+        assertThatThrownBy(() -> service.validate("OFF")).isInstanceOf(GoneException.class);
+    }
+
+    @Test
+    void listReturnsTheCodesFromTheRepository() {
+        when(repository.findAll(any(Sort.class))).thenReturn(List.of(
+                promo("B", NOW.plusSeconds(60), true), promo("A", NOW.plusSeconds(60), true)));
+
+        assertThat(service.list()).extracting(PromoCodeResponse::code).containsExactly("B", "A");
     }
 }

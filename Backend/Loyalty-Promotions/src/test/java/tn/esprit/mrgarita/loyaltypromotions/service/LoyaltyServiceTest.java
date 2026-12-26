@@ -22,7 +22,6 @@ import tn.esprit.mrgarita.loyaltypromotions.dto.EventEnvelope;
 import tn.esprit.mrgarita.loyaltypromotions.dto.PaymentDoneData;
 import tn.esprit.mrgarita.loyaltypromotions.entity.LoyaltyAccount;
 import tn.esprit.mrgarita.loyaltypromotions.entity.ProcessedEvent;
-import tn.esprit.mrgarita.loyaltypromotions.exception.NotFoundException;
 import tn.esprit.mrgarita.loyaltypromotions.repository.LoyaltyAccountRepository;
 import tn.esprit.mrgarita.loyaltypromotions.repository.ProcessedEventRepository;
 
@@ -91,9 +90,10 @@ class LoyaltyServiceTest {
     }
 
     @Test
-    void unknownAccountIs404() {
+    void userWithoutPaymentHasZeroPoints() {
         when(accountRepository.findById("99")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.getAccount("99")).isInstanceOf(NotFoundException.class);
+        assertThat(service.getAccount("99").points()).isZero();
+        assertThat(service.getAccount("99").userId()).isEqualTo("99");
     }
 }

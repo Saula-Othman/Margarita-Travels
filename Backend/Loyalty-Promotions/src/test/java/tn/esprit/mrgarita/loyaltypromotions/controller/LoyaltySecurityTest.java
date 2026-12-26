@@ -61,9 +61,30 @@ class LoyaltySecurityTest {
     }
 
     @Test
-    void meWithoutAccountIs404() throws Exception {
+    void meWithoutAccountHasZeroPoints() throws Exception {
         mvc.perform(get("/loyalty/me").with(jwt().jwt(token -> token.subject(BOB))))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.points").value(0))
+                .andExpect(jsonPath("$.userId").value(BOB));
+    }
+
+    @Test
+    void promoListIsAdminOnly() throws Exception {
+        mvc.perform(get("/promos")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/promos").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/promos").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void promoCreationIsAdminOnly() throws Exception {
+        String body = "{\"code\":\"SEA10\",\"discountPct\":10,\"expiresAt\":\"2030-01-01T00:00:00Z\"}";
+        mvc.perform(post("/promos").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/promos").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

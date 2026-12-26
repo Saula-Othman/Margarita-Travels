@@ -9,16 +9,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tn.esprit.mrgarita.loyaltypromotions.dto.LoyaltyAccountResponse;
 import tn.esprit.mrgarita.loyaltypromotions.dto.PromoCodeResponse;
 import tn.esprit.mrgarita.loyaltypromotions.exception.GlobalExceptionHandler;
 import tn.esprit.mrgarita.loyaltypromotions.exception.GoneException;
-import tn.esprit.mrgarita.loyaltypromotions.exception.NotFoundException;
 import tn.esprit.mrgarita.loyaltypromotions.service.LoyaltyService;
 import tn.esprit.mrgarita.loyaltypromotions.service.PromoService;
 
@@ -69,11 +70,22 @@ class PromoControllerTest {
     }
 
     @Test
-    void unknownLoyaltyAccountReturns404() throws Exception {
-        when(loyaltyService.getAccount("7")).thenThrow(new NotFoundException("Loyalty account for user 7 not found"));
+    void listReturnsTheCodes() throws Exception {
+        when(promoService.list()).thenReturn(List.of(
+                new PromoCodeResponse("SEA10", 10, Instant.parse("2030-01-01T00:00:00Z"), true)));
+
+        mvc.perform(get("/promos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("SEA10"))
+                .andExpect(jsonPath("$[0].active").value(true));
+    }
+
+    @Test
+    void loyaltyBalanceOfUserWithoutPaymentIsZero() throws Exception {
+        when(loyaltyService.getAccount("7")).thenReturn(new LoyaltyAccountResponse("7", 0, null));
 
         mvc.perform(get("/loyalty/7").principal(new TestingAuthenticationToken("7", "x", "ROLE_CLIENT")))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Loyalty account for user 7 not found"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.points").value(0));
     }
 }
