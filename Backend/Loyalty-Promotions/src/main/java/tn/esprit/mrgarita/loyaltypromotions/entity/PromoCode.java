@@ -35,6 +35,9 @@ public class PromoCode {
     @Column(nullable = false)
     private boolean active;
 
+    /** Creation date, used to list the newest codes first. Null for old rows. */
+    private Instant createdAt;
+
     public boolean isExpired(Instant now) {
         return !expiresAt.isAfter(now);
     }

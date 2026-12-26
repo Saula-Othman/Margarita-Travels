@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -18,8 +19,8 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * The gateway already checks the Keycloak JWT. The service checks it again for
  * the loyalty balance, because the answer depends on WHO is calling
- * (owner or ADMIN). Promo endpoints stay open here: the gateway applies their
- * role rules, and other services can call /promos/validate.
+ * (owner or ADMIN). The promo list and creation are ADMIN only. /promos/validate
+ * stays open here, so other services (Payment) can call it without a user token.
  */
 @Configuration
 @EnableWebSecurity
@@ -33,6 +34,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/**").permitAll()
                         .requestMatchers("/loyalty/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/promos").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/promos").hasRole("ADMIN")
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(keycloakRoleConverter())))
                 .build();

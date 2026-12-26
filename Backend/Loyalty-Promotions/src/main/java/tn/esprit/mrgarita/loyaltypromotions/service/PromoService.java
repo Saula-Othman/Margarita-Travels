@@ -2,8 +2,10 @@ package tn.esprit.mrgarita.loyaltypromotions.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.mrgarita.loyaltypromotions.dto.PromoCodeRequest;
@@ -34,21 +36,32 @@ public class PromoService {
                 .discountPct(request.discountPct())
                 .expiresAt(request.expiresAt())
                 .active(true)
+                .createdAt(Instant.now(clock))
                 .build();
         return PromoCodeResponse.from(promoCodeRepository.save(promo));
     }
 
-    /** 404 if unknown or inactive, 410 if expired, otherwise the discount. */
+    /** All promo codes, newest first (admin page). */
+    @Transactional(readOnly = true)
+    public List<PromoCodeResponse> list() {
+        return promoCodeRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt")).stream()
+                .map(PromoCodeResponse::from)
+                .toList();
+    }
+
+    /** 404 if unknown, 410 if deactivated or expired, otherwise the discount. */
     @Transactional(readOnly = true)
     public PromoValidateResponse validate(String rawCode) {
         String code = normalize(rawCode);
         PromoCode promo = promoCodeRepository.findById(code)
-                .filter(PromoCode::isActive)
                 .orElseThrow(() -> new NotFoundException("Promo code " + code + " not found"));
+        if (!promo.isActive()) {
+            throw new GoneException("Promo code " + code + " is no longer active");
+        }
         if (promo.isExpired(Instant.now(clock))) {
             throw new GoneException("Promo code " + code + " expired on " + promo.getExpiresAt());
         }
-        return new PromoValidateResponse(promo.getCode(), true, promo.getDiscountPct(), promo.getExpiresAt());
+        return new PromoValidateResponse(promo.getCode(), true, true, promo.getDiscountPct(), promo.getExpiresAt());
     }
 
     private static String normalize(String code) {

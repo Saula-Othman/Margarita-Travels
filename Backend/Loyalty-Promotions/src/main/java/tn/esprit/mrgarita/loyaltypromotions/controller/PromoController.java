@@ -2,7 +2,9 @@ package tn.esprit.mrgarita.loyaltypromotions.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,6 +26,12 @@ import tn.esprit.mrgarita.loyaltypromotions.service.PromoService;
 public class PromoController {
 
     private final PromoService promoService;
+
+    /** List of all codes, for the admin page (ADMIN). */
+    @GetMapping
+    public List<PromoCodeResponse> list() {
+        return promoService.list();
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
