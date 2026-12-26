@@ -1,0 +1,134 @@
+<div class="container page">
+  @if (data(); as d) {
+    <a routerLink="/bookings" class="with-icon back"
+      ><app-icon name="arrow-left" [size]="18" />My bookings</a
+    >
+    <div class="page-head">
+      <div>
+        <h1>{{ d.offer?.title ?? 'Offer removed from the site' }}</h1>
+        <p>
+          Booking {{ d.booking.id }}
+          @if (d.offer; as offer) {
+            · {{ offer.destination.city }}, {{ offer.destination.country }}
+          }
+        </p>
+      </div>
+      <app-badge [status]="d.booking.status" />
+    </div>
+
+    <div class="split">
+      <div class="stack">
+        <section class="panel stack">
+          <h2>The trip</h2>
+          <dl class="facts">
+            <div>
+              <dt>Starts on</dt>
+              <dd>{{ d.booking.startDate | date: 'EEEE d MMMM y' }}</dd>
+            </div>
+            @if (policy(); as p) {
+              <div>
+                <dt>If you cancel</dt>
+                <dd>{{ policyLabel(p) }}</dd>
+              </div>
+            }
+            @if (d.booking.status === 'PENDING' || d.booking.status === 'CONFIRMED') {
+              <div>
+                <dt>Refund possible until</dt>
+                <dd>
+                  @if (refundUntil(); as until) {
+                    {{ until | date: "d MMMM y 'at' HH:mm" }}
+                  } @else {
+                    Too late
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <section class="panel stack">
+          <h2>{{ d.booking.travelers.length === 1 ? 'Traveler' : 'Travelers' }}</h2>
+          <dl class="facts">
+            @for (t of d.booking.travelers; track t.id) {
+              <div>
+                <dt class="name">{{ t.fullName }}</dt>
+                <dd>{{ t.age }} years old</dd>
+              </div>
+            }
+          </dl>
+        </section>
+      </div>
+
+      <aside class="panel panel-flush">
+        @if (d.offer; as offer) {
+          <div class="art"><app-scene [city]="offer.destination.city" /></div>
+        }
+        <div class="stack summary">
+          <dl class="facts">
+            <div>
+              <dt>Price</dt>
+              <dd>{{ d.booking.totalPrice | tnd }}</dd>
+            </div>
+            @if (d.payment; as payment) {
+              @if (payment.amount < d.booking.totalPrice) {
+                <div>
+                  <dt>Promo code</dt>
+                  <dd>−{{ d.booking.totalPrice - payment.amount | tnd }}</dd>
+                </div>
+              }
+              <div class="total">
+                <dt>Paid</dt>
+                <dd class="price">{{ payment.amount | tnd }}</dd>
+              </div>
+            }
+            @if (d.booking.status === 'CANCELLED') {
+              <div>
+                <dt>Refund</dt>
+                <dd>{{ d.booking.refundAmount ?? 0 | tnd }}</dd>
+              </div>
+            }
+          </dl>
+
+          @if (d.booking.status === 'PENDING') {
+            <a [routerLink]="['/checkout', d.booking.id]" class="btn btn-sun btn-block">Pay now</a>
+          }
+          @if (d.booking.status === 'COMPLETED') {
+            <a
+              [routerLink]="['/offers', d.booking.offerId]"
+              fragment="reviews"
+              class="btn btn-sun btn-block"
+              >Write a review</a
+            >
+          }
+          @if (d.payment; as payment) {
+            <a [routerLink]="['/invoices', payment.invoiceId]" class="btn btn-line btn-block"
+              >See the invoice</a
+            >
+          }
+          @if (d.booking.status === 'CONFIRMED' || d.booking.status === 'COMPLETED') {
+            <a routerLink="/claims" [queryParams]="{ bookingId: d.booking.id }">Make a claim</a>
+          }
+          @if (d.booking.status === 'PENDING' || d.booking.status === 'CONFIRMED') {
+            <div>
+              <button type="button" class="btn-link" (click)="toCancel.set(d.booking)">
+                Cancel booking
+              </button>
+            </div>
+          }
+        </div>
+      </aside>
+    </div>
+
+    <app-cancel-booking
+      [booking]="toCancel()"
+      [policies]="d.policies"
+      [paid]="d.payment?.amount ?? 0"
+      (closed)="toCancel.set(null)"
+      (done)="reload()"
+    />
+  } @else if (data() === null) {
+    <app-empty icon="ticket" heading="This booking does not exist" text="Open it from My bookings.">
+      <a routerLink="/bookings" class="btn">See my bookings</a>
+    </app-empty>
+  }
+</div>

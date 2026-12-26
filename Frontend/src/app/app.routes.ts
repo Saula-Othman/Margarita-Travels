@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { requireRole } from './core/auth/role.guard';
-import { BOOKING_ROUTES } from './features/booking/booking.routes';
+import { BOOKING_ADMIN_ROUTES, BOOKING_ROUTES } from './features/booking/booking.routes';
 import { CATALOGE_ADMIN_ROUTES, CATALOGE_ROUTES } from './features/cataloge/cataloge.routes';
 import { LOYALTY_ADMIN_ROUTES, LOYALTY_ROUTES } from './features/loyalty/loyalty.routes';
 import { PAYMENT_ADMIN_ROUTES, PAYMENT_ROUTES } from './features/payment/payment.routes';
@@ -25,6 +25,7 @@ export const routes: Routes = [
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
       },
       ...CATALOGE_ADMIN_ROUTES,
+      ...BOOKING_ADMIN_ROUTES,
       ...PAYMENT_ADMIN_ROUTES,
       ...REVIEWS_ADMIN_ROUTES,
       ...RECLAMATION_ADMIN_ROUTES,

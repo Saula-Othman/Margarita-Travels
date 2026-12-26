@@ -30,3 +30,35 @@ fieldset {
     font-size: var(--text-lg);
   }
 }
+
+.date {
+  max-width: 14rem;
+}
+
+.choices {
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: 0.375rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-control);
+  cursor: pointer;
+
+  &:has(input:checked) {
+    border-color: var(--sea);
+    background: var(--sky-pale);
+  }
+}

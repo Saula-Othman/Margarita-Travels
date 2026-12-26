@@ -2,13 +2,37 @@
   @if (offer(); as offer) {
     <div class="page-head">
       <div>
-        <h1>Who is traveling?</h1>
-        <p>Write the names as they appear on the passport.</p>
+        <h1>Your trip</h1>
+        <p>Choose the date, then write the names as they appear on the passport.</p>
       </div>
     </div>
 
     <form class="split" [formGroup]="form" (ngSubmit)="book()">
       <div class="stack">
+        <div class="panel form">
+          <div class="field date">
+            <label for="startDate">Start date</label>
+            <input
+              id="startDate"
+              class="input"
+              type="date"
+              [min]="today"
+              formControlName="startDate"
+            />
+            @if (form.controls.startDate.touched && form.controls.startDate.invalid) {
+              <span class="error">Choose a date that is not in the past.</span>
+            }
+          </div>
+          <fieldset class="field choices">
+            <legend class="label">If you cancel</legend>
+            @for (policy of policies(); track policy.id) {
+              <label class="choice">
+                <input type="radio" formControlName="policyId" [value]="policy.id" />
+                {{ policyLabel(policy) }}
+              </label>
+            }
+          </fieldset>
+        </div>
         @for (group of travelers.controls; track group; let i = $index) {
           <fieldset class="panel" formArrayName="travelers">
             <ng-container [formGroupName]="i">
@@ -85,6 +109,16 @@
               <dd class="price">{{ offer.price * count() | tnd }}</dd>
             </div>
           </dl>
+          @if (refund(); as r) {
+            <p class="small">
+              @if (r.possible) {
+                Cancel by {{ r.until | date: "d MMMM y 'at' HH:mm" }} to get
+                {{ r.amount | tnd }} back.
+              } @else {
+                This date is too close: no refund if you cancel.
+              }
+            </p>
+          }
           <button
             type="submit"
             class="btn btn-sun btn-block"

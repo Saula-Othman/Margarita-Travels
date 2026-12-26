@@ -1,22 +1,22 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TndPipe } from '../../../shared/pipes/tnd.pipe';
 import { Badge } from '../../../shared/ui/badge';
-import { Confirm } from '../../../shared/ui/confirm';
 import { Empty } from '../../../shared/ui/empty';
-import { ToastService } from '../../../shared/ui/toast';
 import { Offer } from '../../cataloge/cataloge.models';
 import { OfferService } from '../../cataloge/offer.service';
 import { Payment } from '../../payment/payment.models';
 import { PaymentService } from '../../payment/payment.service';
-import { Booking } from '../booking.models';
+import { Booking, BOOKING_STATUSES, CancellationPolicy } from '../booking.models';
 import { BookingService } from '../booking.service';
+import { CancelBooking } from '../components/cancel-booking';
 
 @Component({
   selector: 'app-booking-list',
-  imports: [RouterLink, Badge, Confirm, Empty, TndPipe],
+  imports: [RouterLink, DatePipe, Badge, CancelBooking, Empty, TndPipe],
   templateUrl: './booking-list.html',
   styleUrl: './booking-list.scss',
 })
@@ -25,11 +25,14 @@ export class BookingList {
   private readonly offerService = inject(OfferService);
   private readonly paymentService = inject(PaymentService);
   private readonly auth = inject(AuthService);
-  private readonly toast = inject(ToastService);
 
   private readonly bookings = signal<Booking[] | undefined>(undefined);
   private readonly offers = signal<Offer[]>([]);
   private readonly payments = signal<Payment[]>([]);
+  protected readonly policies = signal<CancellationPolicy[]>([]);
+  protected readonly statuses = BOOKING_STATUSES;
+  /** '' shows every booking */
+  protected readonly status = signal('');
   protected readonly toCancel = signal<Booking | null>(null);
 
   /** Each booking with its offer and invoice, found by ID in the other services. */
@@ -42,30 +45,32 @@ export class BookingList {
     })),
   );
 
+  protected readonly visible = computed(() =>
+    this.rows()?.filter((row) => !this.status() || row.booking.status === this.status()),
+  );
+  protected readonly paid = computed(
+    () => this.payments().find((p) => p.bookingId === this.toCancel()?.id)?.amount ?? 0,
+  );
+
   constructor() {
     this.load();
   }
 
-  private load(): void {
+  protected load(): void {
     forkJoin({
       bookings: this.bookingService.mine(),
       offers: this.offerService.search(),
       payments: this.paymentService.mine(this.auth.userId()),
-    }).subscribe(({ bookings, offers, payments }) => {
+      policies: this.bookingService.policies(),
+    }).subscribe(({ bookings, offers, payments, policies }) => {
+      this.policies.set(policies);
       this.offers.set(offers);
       this.payments.set(payments);
       this.bookings.set(bookings);
     });
   }
 
-  protected cancel(): void {
-    this.bookingService.cancel(this.toCancel()!.id).subscribe({
-      next: () => {
-        this.toast.success('Booking cancelled');
-        this.load();
-      },
-      error: (e) => this.toast.error(e),
-    });
-    this.toCancel.set(null);
+  protected setStatus(event: Event): void {
+    this.status.set((event.target as HTMLSelectElement).value);
   }
 }

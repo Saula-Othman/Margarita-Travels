@@ -12,3 +12,16 @@
     font-size: var(--text-xl);
   }
 }
+
+.filter {
+  width: auto;
+}
+
+h2 a {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

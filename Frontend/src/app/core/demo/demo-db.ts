@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Booking } from '../../features/booking/booking.models';
+import { Booking, CancellationPolicy } from '../../features/booking/booking.models';
 import {
   Destination,
   Offer,
@@ -103,6 +103,12 @@ export class DemoDb {
     createdAt: inDays(-10),
   }));
 
+  readonly cancellationPolicies: CancellationPolicy[] = [
+    { id: 1, deadlineHours: 168, refundPercent: 100 },
+    { id: 2, deadlineHours: 72, refundPercent: 50 },
+    { id: 3, deadlineHours: 24, refundPercent: 25 },
+  ];
+
   readonly bookings: Booking[] = [
     {
       id: 101,
@@ -110,6 +116,8 @@ export class DemoDb {
       offerId: 12,
       status: 'COMPLETED',
       totalPrice: 840,
+      startDate: inDays(-35, 12).slice(0, 10),
+      cancellationPolicyId: 1,
       travelers: [
         { id: 1, fullName: 'Sami Ben Ali', age: 31 },
         { id: 2, fullName: 'Nour Ben Ali', age: 29 },
@@ -121,6 +129,8 @@ export class DemoDb {
       offerId: 5,
       status: 'CONFIRMED',
       totalPrice: 1290,
+      startDate: inDays(21, 12).slice(0, 10),
+      cancellationPolicyId: 1,
       travelers: [{ id: 3, fullName: 'Sami Ben Ali', age: 31 }],
     },
     {
@@ -129,6 +139,8 @@ export class DemoDb {
       offerId: 9,
       status: 'PENDING',
       totalPrice: 520,
+      startDate: inDays(30, 12).slice(0, 10),
+      cancellationPolicyId: 2,
       travelers: [
         { id: 4, fullName: 'Sami Ben Ali', age: 31 },
         { id: 5, fullName: 'Nour Ben Ali', age: 29 },
@@ -140,6 +152,8 @@ export class DemoDb {
       offerId: 2,
       status: 'COMPLETED',
       totalPrice: 1450,
+      startDate: inDays(-20, 12).slice(0, 10),
+      cancellationPolicyId: 2,
       travelers: [{ id: 6, fullName: 'Leila Trabelsi', age: 42 }],
     },
     {
@@ -148,10 +162,22 @@ export class DemoDb {
       offerId: 14,
       status: 'CONFIRMED',
       totalPrice: 4700,
+      startDate: inDays(2, 12).slice(0, 10),
+      cancellationPolicyId: 2,
       travelers: [
         { id: 7, fullName: 'Karim Jaziri', age: 38 },
         { id: 8, fullName: 'Ines Jaziri', age: 36 },
       ],
+    },
+    {
+      id: 106,
+      userId: LEILA,
+      offerId: 7,
+      status: 'CONFIRMED',
+      totalPrice: 540,
+      startDate: inDays(-3, 12).slice(0, 10),
+      cancellationPolicyId: 1,
+      travelers: [{ id: 9, fullName: 'Leila Trabelsi', age: 42 }],
     },
   ];
 
@@ -192,12 +218,22 @@ export class DemoDb {
       status: 'PAID',
       invoiceId: 304,
     },
+    {
+      id: 205,
+      bookingId: 106,
+      userId: LEILA,
+      amount: 540,
+      method: 'CARD',
+      status: 'PAID',
+      invoiceId: 305,
+    },
   ];
   readonly invoiceDates: Record<number, string> = {
     301: inDays(-38),
     302: inDays(-4),
     303: inDays(-25),
     304: inDays(-2),
+    305: inDays(-12),
   };
 
   readonly reviews: Review[] = [

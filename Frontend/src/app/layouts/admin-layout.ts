@@ -31,6 +31,8 @@ export class AdminLayout {
     { path: '/admin/offers', label: 'Offers', icon: 'palmtree' },
     { path: '/admin/destinations', label: 'Destinations', icon: 'map-pin' },
     { path: '/admin/transport', label: 'Transport', icon: 'bus' },
+    { path: '/admin/bookings', label: 'Bookings', icon: 'ticket' },
+    { path: '/admin/cancellation-policies', label: 'Cancellation', icon: 'refresh-ccw' },
     { path: '/admin/payments', label: 'Payments', icon: 'credit-card' },
     { path: '/admin/reviews', label: 'Reviews', icon: 'star' },
     { path: '/admin/claims', label: 'Claims', icon: 'message-circle' },
