@@ -44,7 +44,7 @@ class LoyaltyServiceTest {
 
     private static EventEnvelope<PaymentDoneData> paymentDone(String eventId, String userId, String amount) {
         return new EventEnvelope<>(eventId, "payment.done", Instant.now(),
-                new PaymentDoneData(1L, 5L, userId, new BigDecimal(amount)));
+                new PaymentDoneData(1L, "5", userId, new BigDecimal(amount)));
     }
 
     @Test
