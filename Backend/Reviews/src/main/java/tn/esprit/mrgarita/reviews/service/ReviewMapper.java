@@ -30,7 +30,7 @@ public class ReviewMapper {
         ReplyResponse replyResponse = null;
         if (reply != null) {
             String content = translation.map(ReviewTranslation::getReply).orElse(reply.getContent());
-            replyResponse = new ReplyResponse(reply.getAuthorType(), reply.getAgentId(), content,
+            replyResponse = new ReplyResponse(reply.getAgentId(), content,
                     translation.isPresent() && translation.get().getReply() != null ? lang : reply.getLanguage(),
                     reply.getCreatedAt(), reply.getUpdatedAt());
         }

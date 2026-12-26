@@ -19,7 +19,7 @@ public class OpenApiConfig {
                         .title("Margarita Agency - Reviews API")
                         .version("1.0")
                         .description("Ratings and comments on offers, translation (en, fr, ar), "
-                                + "replies by the Gemini agent and moderation."))
+                                + "replies of the agency and moderation."))
                 .components(new Components().addSecuritySchemes("keycloak", new SecurityScheme()
                         .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
                 .addSecurityItem(new SecurityRequirement().addList("keycloak"));

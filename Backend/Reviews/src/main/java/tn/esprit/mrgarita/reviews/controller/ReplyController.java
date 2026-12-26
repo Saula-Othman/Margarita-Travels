@@ -19,7 +19,6 @@ import tn.esprit.mrgarita.reviews.config.CurrentUser;
 import tn.esprit.mrgarita.reviews.dto.ReplyRequest;
 import tn.esprit.mrgarita.reviews.dto.ReviewResponse;
 import tn.esprit.mrgarita.reviews.service.ReplyService;
-import tn.esprit.mrgarita.reviews.service.ai.AiReplyAgent;
 
 /** The agency reply under a review (AGENT, ADMIN). */
 @RestController
@@ -29,7 +28,6 @@ import tn.esprit.mrgarita.reviews.service.ai.AiReplyAgent;
 public class ReplyController {
 
     private final ReplyService replyService;
-    private final AiReplyAgent aiReplyAgent;
 
     @PostMapping
     @Operation(summary = "Write the reply of the agency")
@@ -39,7 +37,7 @@ public class ReplyController {
     }
 
     @PutMapping
-    @Operation(summary = "Edit the reply (an AI reply becomes an AGENT reply)")
+    @Operation(summary = "Edit the reply")
     public ReviewResponse update(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
                                  @Valid @RequestBody ReplyRequest request) {
         return replyService.reply(CurrentUser.from(jwt), id, request.content());
@@ -50,11 +48,5 @@ public class ReplyController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         replyService.delete(id);
         return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/ai")
-    @Operation(summary = "Ask the Gemini agent to answer this review again")
-    public ReviewResponse ai(@PathVariable Long id) {
-        return aiReplyAgent.replyNow(id);
     }
 }

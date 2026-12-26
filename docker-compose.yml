@@ -100,6 +100,18 @@ services:
       - "5672:5672"
       - "15672:15672"   # management UI: guest / guest
 
+  # Translates the reviews (free, no key). The first start downloads the models: wait a few minutes
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    container_name: margarita-libretranslate
+    restart: unless-stopped
+    environment:
+      LT_LOAD_ONLY: en,fr,ar
+    ports:
+      - "5000:5000"
+    volumes:
+      - libretranslate_models:/home/libretranslate/.local
+
   phpmyadmin:
     image: phpmyadmin:latest
     container_name: margarita-phpmyadmin
@@ -140,3 +152,4 @@ volumes:
   mysql_reviews_data:
   mysql_reclamation_data:
   mysql_loyalty_data:
+  libretranslate_models:

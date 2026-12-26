@@ -9,7 +9,6 @@ import tn.esprit.mrgarita.reviews.messaging.EventEnvelope;
 import tn.esprit.mrgarita.reviews.messaging.ReviewCreatedEvent;
 import tn.esprit.mrgarita.reviews.messaging.ReviewEventPublisher;
 
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +24,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class ReviewEventPublisherTests {
 
     private final RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
-    private final ReviewCreatedEvent event = new ReviewCreatedEvent(7L, 12L, "id-client", 5, "Top", "fr", Map.of());
+    private final ReviewCreatedEvent event = new ReviewCreatedEvent(7L, 12L, "id-client", 5);
 
     @Test
     void publishesReviewCreatedOnTheSharedExchange() {

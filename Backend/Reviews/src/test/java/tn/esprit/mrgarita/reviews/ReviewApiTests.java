@@ -16,7 +16,6 @@ import tn.esprit.mrgarita.reviews.messaging.EventEnvelope;
 import tn.esprit.mrgarita.reviews.repository.ReviewEligibilityRepository;
 import tn.esprit.mrgarita.reviews.repository.ReviewRepository;
 import tn.esprit.mrgarita.reviews.service.EligibilityService;
-import tn.esprit.mrgarita.reviews.service.ai.ReplyGenerator;
 import tn.esprit.mrgarita.reviews.service.translation.Translator;
 
 import java.time.Instant;
@@ -39,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Full HTTP tests with the real security rules. Only the token signature, LibreTranslate and Gemini
+ * Full HTTP tests with the real security rules. Only the token signature and LibreTranslate
  * are mocked: "client-token" stands for a Keycloak token with the role CLIENT, and so on.
  */
 @SpringBootTest
@@ -62,9 +61,6 @@ class ReviewApiTests {
 
     @MockitoBean
     Translator translator;
-
-    @MockitoBean
-    ReplyGenerator replyGenerator;
 
     MockMvc mvc;
 
@@ -116,6 +112,18 @@ class ReviewApiTests {
 
         send("client-token", "{\"offerId\":12,\"rating\":4,\"comment\":\"Encore\"}")
                 .andExpect(status().isConflict());
+    }
+
+    /** The exact format sent by Booking: IDs as text and a list of offers. */
+    @Test
+    void theMessageOfBookingUnlocksEveryOfferOfTheTrip() throws Exception {
+        eligibilityService.register(new EventEnvelope("evt-1", "booking.completed", Instant.now(),
+                Map.of("bookingId", "e6ec599a-693a-423c-b52d-5d29f5d645b5", "userId", "id-client",
+                        "offerIds", List.of("12", "15"))));
+
+        createReview("client-token", 12, 5, "Super");
+        createReview("client-token", 15, 4, "Bien");
+        send("client-token", "{\"offerId\":16,\"rating\":5}").andExpect(status().isForbidden());
     }
 
     @Test
@@ -196,28 +204,28 @@ class ReviewApiTests {
     }
 
     @Test
-    void geminiRepliesAndAnAgentCanReplaceTheReply() throws Exception {
+    void anAgentRepliesEditsAndDeletesTheReply() throws Exception {
         travelled("id-client", 12);
         long id = createReview("client-token", 12, 5, "Hôtel magnifique");
-        when(replyGenerator.generate(anyString(), anyString())).thenReturn(Optional.of("Merci beaucoup !"));
-
-        mvc.perform(post("/reviews/" + id + "/reply/ai").header("Authorization", "Bearer agent-token"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.reply.authorType").value("AI"))
-                .andExpect(jsonPath("$.reply.content").value("Merci beaucoup !"));
-
-        mvc.perform(put("/reviews/" + id + "/reply").header("Authorization", "Bearer agent-token")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Merci, à bientôt\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.reply.authorType").value("AGENT"))
-                .andExpect(jsonPath("$.reply.agentId").value("id-agent"));
+        mvc.perform(get("/reviews/" + id)).andExpect(jsonPath("$.reply").doesNotExist());
 
         mvc.perform(post("/reviews/" + id + "/reply").header("Authorization", "Bearer client-token")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"x\"}")).andExpect(status().isForbidden());
 
-        when(replyGenerator.generate(anyString(), anyString())).thenReturn(Optional.empty());
-        mvc.perform(post("/reviews/" + id + "/reply/ai").header("Authorization", "Bearer agent-token"))
-                .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/reviews/" + id + "/reply").header("Authorization", "Bearer agent-token")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Merci beaucoup !\"}"))
+                .andExpect(status().is2xxSuccessful())
+                .andExpect(jsonPath("$.reply.content").value("Merci beaucoup !"))
+                .andExpect(jsonPath("$.reply.agentId").value("id-agent"));
+
+        mvc.perform(put("/reviews/" + id + "/reply").header("Authorization", "Bearer agent-token")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Merci, à bientôt\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply.content").value("Merci, à bientôt"));
+
+        mvc.perform(delete("/reviews/" + id + "/reply").header("Authorization", "Bearer agent-token"))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/reviews/" + id)).andExpect(jsonPath("$.reply").doesNotExist());
     }
 
     @Test
