@@ -13,7 +13,6 @@ import tn.esprit.mrgarita.loyaltypromotions.dto.LoyaltyAccountResponse;
 import tn.esprit.mrgarita.loyaltypromotions.dto.PaymentDoneData;
 import tn.esprit.mrgarita.loyaltypromotions.entity.LoyaltyAccount;
 import tn.esprit.mrgarita.loyaltypromotions.entity.ProcessedEvent;
-import tn.esprit.mrgarita.loyaltypromotions.exception.NotFoundException;
 import tn.esprit.mrgarita.loyaltypromotions.repository.LoyaltyAccountRepository;
 import tn.esprit.mrgarita.loyaltypromotions.repository.ProcessedEventRepository;
 
@@ -41,7 +40,8 @@ public class LoyaltyService {
     public LoyaltyAccountResponse getAccount(String userId) {
         return accountRepository.findById(userId)
                 .map(LoyaltyAccountResponse::from)
-                .orElseThrow(() -> new NotFoundException("Loyalty account for user " + userId + " not found"));
+                // no payment yet: the account does not exist, the balance is simply 0
+                .orElseGet(() -> new LoyaltyAccountResponse(userId, 0, null));
     }
 
     /** Points earned for a paid amount, rounded down. */
