@@ -45,6 +45,9 @@ public class Payment {
     private String currency;
     private BigDecimal convertedAmount;
     private BigDecimal refundAmount;
+    /** Null when no promo code was used. The amount already contains the discount. */
+    private String promoCode;
+    private Integer discountPct;
 
     private Instant refundedAt;
 

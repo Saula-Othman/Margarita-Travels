@@ -51,8 +51,9 @@ class PaymentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PaymentService(paymentRepository, invoiceRepository, bookingClient, outbox);
-        checkout = new tn.esprit.mrgarita.payment.finance.Checkout(
+        service = new PaymentServiceImpl(paymentRepository, invoiceRepository, bookingClient,
+                mock(tn.esprit.mrgarita.payment.client.LoyaltyClient.class), outbox);
+        checkout = new tn.esprit.mrgarita.payment.finance.CheckoutImpl(
                 mock(tn.esprit.mrgarita.payment.finance.Schedules.class),
                 mock(tn.esprit.mrgarita.payment.finance.Notices.class),
                 service, paymentRepository, mock(tn.esprit.mrgarita.payment.finance.TestStripe.class),

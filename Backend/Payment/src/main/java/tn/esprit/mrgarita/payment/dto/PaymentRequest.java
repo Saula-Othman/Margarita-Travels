@@ -14,9 +14,11 @@ public record PaymentRequest(
         /** Simulation only, never stored. A card ending with 0000 is declined. */
         String cardNumber,
         @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(4) Integer installments,
-        Integer installmentNumber, String currency
+        Integer installmentNumber, String currency,
+        /** Optional, only with the first installment. Loyalty checks it. */
+        @jakarta.validation.constraints.Size(max = 32) String promoCode
 ) {
     public PaymentRequest(UUID id,PaymentMethod method,String card){
-        this(id,method,card,null,null,null);
+        this(id,method,card,null,null,null,null);
     }
 }
