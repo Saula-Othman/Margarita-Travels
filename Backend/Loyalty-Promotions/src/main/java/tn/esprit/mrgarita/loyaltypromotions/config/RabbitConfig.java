@@ -19,8 +19,10 @@ public class RabbitConfig {
 
     public static final String EXCHANGE = "margarita.events";
     public static final String PAYMENT_DONE = "payment.done";
+    public static final String BOOKING_CANCELLED = "booking.cancelled";
     public static final String POINTS_ADDED = "points.added";
     public static final String PAYMENT_DONE_QUEUE = "loyalty.payment-done";
+    public static final String BOOKING_CANCELLED_QUEUE = "loyalty.booking-cancelled";
 
     @Bean
     public TopicExchange eventsExchange() {
@@ -35,6 +37,16 @@ public class RabbitConfig {
     @Bean
     public Binding paymentDoneBinding(Queue paymentDoneQueue, TopicExchange eventsExchange) {
         return BindingBuilder.bind(paymentDoneQueue).to(eventsExchange).with(PAYMENT_DONE);
+    }
+
+    @Bean
+    public Queue bookingCancelledQueue() {
+        return QueueBuilder.durable(BOOKING_CANCELLED_QUEUE).build();
+    }
+
+    @Bean
+    public Binding bookingCancelledBinding(Queue bookingCancelledQueue, TopicExchange eventsExchange) {
+        return BindingBuilder.bind(bookingCancelledQueue).to(eventsExchange).with(BOOKING_CANCELLED);
     }
 
     /** Messages are sent and read as JSON. Used by RabbitTemplate and the listeners. */

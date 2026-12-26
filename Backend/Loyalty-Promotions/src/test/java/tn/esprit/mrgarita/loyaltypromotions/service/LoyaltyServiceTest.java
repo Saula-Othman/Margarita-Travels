@@ -22,6 +22,7 @@ import tn.esprit.mrgarita.loyaltypromotions.dto.EventEnvelope;
 import tn.esprit.mrgarita.loyaltypromotions.dto.PaymentDoneData;
 import tn.esprit.mrgarita.loyaltypromotions.entity.LoyaltyAccount;
 import tn.esprit.mrgarita.loyaltypromotions.entity.ProcessedEvent;
+import tn.esprit.mrgarita.loyaltypromotions.repository.BookingPointsRepository;
 import tn.esprit.mrgarita.loyaltypromotions.repository.LoyaltyAccountRepository;
 import tn.esprit.mrgarita.loyaltypromotions.repository.ProcessedEventRepository;
 
@@ -32,13 +33,15 @@ class LoyaltyServiceTest {
     private LoyaltyAccountRepository accountRepository;
     @Mock
     private ProcessedEventRepository processedEventRepository;
+    @Mock
+    private BookingPointsRepository bookingPointsRepository;
 
     private LoyaltyService service;
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC);
-        service = new LoyaltyService(accountRepository, processedEventRepository, clock, BigDecimal.TEN);
+        service = new LoyaltyServiceImpl(accountRepository, processedEventRepository, bookingPointsRepository, clock, BigDecimal.TEN);
     }
 
     private static EventEnvelope<PaymentDoneData> paymentDone(String eventId, String userId, String amount) {

@@ -36,7 +36,7 @@ class PromoServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PromoService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new PromoServiceImpl(repository, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static PromoCode promo(String code, Instant expiresAt, boolean active) {

@@ -133,11 +133,13 @@ Entities: `LoyaltyAccount(userId, points)`, `PromoCode(code, discountPct, expire
 
 | Method | URI | Description | Responses |
 |---|---|---|---|
-| GET | /loyalty/{userId} | Points balance | 200, 404 |
-| POST | /promos | Create a promo code (ADMIN) | 201, 400 |
+| GET | /loyalty/me | Points balance of the signed-in user (0 before the first payment) | 200, 401 |
+| GET | /loyalty/{userId} | Points balance (the owner or an ADMIN) | 200, 401, 403 |
+| GET | /promos | List of the promo codes (ADMIN) | 200, 401, 403 |
+| POST | /promos | Create a promo code (ADMIN) | 201, 400, 401, 403, 409 |
 | POST | /promos/validate | Check a code | 200, 404, 410 |
 
-Listens to: `payment.done` (adds points).
+Listens to: `payment.done` (adds points), `booking.cancelled` (takes back the points, in proportion to the refund).
 Event published: `points.added`.
 
 ## 3. Interactions
@@ -149,6 +151,7 @@ Event published: `points.added`.
 | Reclamation | Booking | Synchronous (REST / OpenFeign) | Check the booking exists |
 | Booking | Reviews | Asynchronous (RabbitMQ) | `booking.completed` unlocks reviews |
 | Payment | Loyalty-Promotions | Asynchronous (RabbitMQ) | `payment.done` adds points |
+| Booking | Loyalty-Promotions | Asynchronous (RabbitMQ) | `booking.cancelled` takes back points |
 
 Synchronous is used when the caller needs the answer now. Asynchronous is used when the other service can react later and the caller must not wait or fail.
 
@@ -170,7 +173,7 @@ Synchronous is used when the caller needs the answer now. Asynchronous is used w
 | Event | Published by | Listened by | `data` fields |
 |---|---|---|---|
 | booking.created | Booking | - | bookingId, userId, offerId, totalPrice |
-| booking.cancelled | Booking | - | bookingId, userId, offerId |
+| booking.cancelled | Booking | Payment, Loyalty-Promotions | bookingId, userId, refundPercent |
 | booking.completed | Booking | Reviews | bookingId, userId, offerId |
 | payment.done | Payment | Loyalty-Promotions | paymentId, bookingId, userId, amount |
 | payment.failed | Payment | - | paymentId, bookingId, reason |
