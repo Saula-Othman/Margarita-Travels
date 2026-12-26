@@ -8,13 +8,14 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tn.esprit.mrgarita.booking.config.RabbitMQConfig;
 import tn.esprit.mrgarita.booking.entity.Booking;
+import tn.esprit.mrgarita.booking.entity.BookingItem;
 import tn.esprit.mrgarita.booking.event.EventEnvelope;
 
 import java.util.Map;
 
 /**
  * The event is sent only after the database commit, and a RabbitMQ failure
- * never blocks the cancellation (it is logged).
+ * never blocks the booking (it is logged).
  */
 @Slf4j
 @Component
@@ -28,11 +29,21 @@ public class BookingEventPublisher {
 
     /** @param refundPercent part of the amount really paid that Payment must give back */
     public void publishCancelled(Booking booking, int refundPercent) {
-        EventEnvelope event = EventEnvelope.of(RabbitMQConfig.BOOKING_CANCELLED, Map.of(
+        sendAfterCommit(EventEnvelope.of(RabbitMQConfig.BOOKING_CANCELLED, Map.of(
                 "bookingId", booking.getId(),
                 "userId", booking.getUserId(),
-                "refundPercent", refundPercent));
+                "refundPercent", refundPercent)));
+    }
 
+    /** The trip is finished: Reviews lets the client review each offer of the booking. */
+    public void publishCompleted(Booking booking) {
+        sendAfterCommit(EventEnvelope.of(RabbitMQConfig.BOOKING_COMPLETED, Map.of(
+                "bookingId", booking.getId(),
+                "userId", booking.getUserId(),
+                "offerIds", booking.getItems().stream().map(BookingItem::getOfferId).distinct().toList())));
+    }
+
+    private void sendAfterCommit(EventEnvelope event) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

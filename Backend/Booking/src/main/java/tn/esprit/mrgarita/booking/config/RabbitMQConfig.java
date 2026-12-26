@@ -18,6 +18,7 @@ public class RabbitMQConfig {
     public static final String PAYMENT_FAILED = "payment.failed";
     public static final String PAYMENT_REFUNDED = "payment.refunded";
     public static final String BOOKING_CANCELLED = "booking.cancelled";
+    public static final String BOOKING_COMPLETED = "booking.completed";
     public static final String PAYMENT_RESULT_QUEUE = "booking.payment-result";
 
     @Bean

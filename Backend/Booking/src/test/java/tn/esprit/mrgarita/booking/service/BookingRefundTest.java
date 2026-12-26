@@ -129,6 +129,28 @@ class BookingRefundTest {
         verify(publisher, never()).publishCancelled(any(), anyInt());
     }
 
+    @Test
+    void finishedTripIsAnnouncedOnlyOnce() {
+        Booking booking = booking(BookingStatus.CONFIRMED, -5);
+
+        service.updateStatus("b1", BookingStatus.COMPLETED);
+        service.updateStatus("b1", BookingStatus.COMPLETED);
+
+        assertEquals(BookingStatus.COMPLETED, booking.getStatus());
+        verify(publisher, times(1)).publishCompleted(booking);
+        verify(catalogue, never()).releaseSeats(any(), any());
+    }
+
+    @Test
+    void unpaidOrCancelledTripCannotBeCompleted() {
+        booking(BookingStatus.PENDING, -5);
+        assertThrows(InvalidBookingStatusException.class, () -> service.updateStatus("b1", BookingStatus.COMPLETED));
+
+        booking(BookingStatus.CANCELLED, -5);
+        assertThrows(InvalidBookingStatusException.class, () -> service.updateStatus("b1", BookingStatus.COMPLETED));
+        verify(publisher, never()).publishCompleted(any());
+    }
+
     private Booking booking(BookingStatus status, int daysBeforeDeparture) {
         BookingItem item = BookingItem.builder().id("i1").offerId("1").quantity(1)
                 .unitPrice(new BigDecimal("100")).startDate(LocalDate.now().plusDays(daysBeforeDeparture)).build();

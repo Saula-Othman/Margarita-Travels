@@ -129,6 +129,12 @@ public class BookingService {
                     "Booking " + booking.getId() + " is " + oldStatus + " and cannot become " + status);
         }
 
+        if (status == BookingStatus.COMPLETED && oldStatus != BookingStatus.CONFIRMED
+                && oldStatus != BookingStatus.COMPLETED) {
+            throw new InvalidBookingStatusException(
+                    "Booking " + booking.getId() + " is " + oldStatus + ": only a paid trip can be completed");
+        }
+
         booking.setStatus(status);
         Booking saved = bookingRepository.saveAndFlush(booking);
 
@@ -138,6 +144,9 @@ public class BookingService {
         }
         if (isActive(oldStatus) && status == BookingStatus.CANCELLED) {
             eventPublisher.publishCancelled(saved, refundPercent);
+        }
+        if (oldStatus == BookingStatus.CONFIRMED && status == BookingStatus.COMPLETED) {
+            eventPublisher.publishCompleted(saved);
         }
         return toResponse(saved);
     }
