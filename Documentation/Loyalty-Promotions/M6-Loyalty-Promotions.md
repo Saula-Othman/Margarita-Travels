@@ -33,6 +33,7 @@ classDiagram
         +int discountPct  «1 à 100»
         +Instant expiresAt
         +boolean active
+        +Instant createdAt
         +isExpired(Instant now) boolean
     }
     class ProcessedEvent {
@@ -86,22 +87,24 @@ Format d'erreur commun : `{timestamp, status, error, message, path}`.
 
 | Méthode | URI | Rôle | Corps | Réponses |
 |---|---|---|---|---|
-| GET | `/loyalty/me` | Solde de l'utilisateur connecté | – | **200** `{userId, points, updatedAt}` · **404** aucun compte · **401** pas de token |
-| GET | `/loyalty/{userId}` | Solde d'un utilisateur (propriétaire ou ADMIN) | – | **200** `{userId, points, updatedAt}` · **403** ni propriétaire ni ADMIN · **404** aucun compte · **401** pas de token |
-| POST | `/promos` | Créer un code promo (ADMIN) | `{code, discountPct, expiresAt}` | **201** code créé · **400** corps invalide · **409** code déjà existant · **401/403** (Gateway : non connecté ou pas ADMIN) |
-| POST | `/promos/validate` | Vérifier un code | `{code}` | **200** `{code, valid, discountPct, expiresAt}` · **400** corps invalide · **404** code inconnu ou désactivé · **410** code expiré |
+| GET | `/loyalty/me` | Solde de l'utilisateur connecté | – | **200** `{userId, points, updatedAt}` (**0 point** si aucun paiement encore) · **401** pas de token |
+| GET | `/loyalty/{userId}` | Solde d'un utilisateur (propriétaire ou ADMIN) | – | **200** `{userId, points, updatedAt}` · **403** ni propriétaire ni ADMIN · **401** pas de token |
+| GET | `/promos` | Liste des codes, les plus récents d'abord (ADMIN) | – | **200** `[{code, discountPct, expiresAt, active}]` · **401** · **403** pas ADMIN |
+| POST | `/promos` | Créer un code promo (ADMIN) | `{code, discountPct, expiresAt}` | **201** code créé · **400** corps invalide · **409** code déjà existant · **401/403** non connecté ou pas ADMIN |
+| POST | `/promos/validate` | Vérifier un code | `{code}` | **200** `{code, valid, active, discountPct, expiresAt}` · **400** corps invalide · **404** code inconnu · **410** code expiré **ou désactivé** |
 
 Règles :
 - Un code est stocké en **majuscules** (`summer26` → `SUMMER26`), donc la validation ne dépend pas de la casse.
 - `discountPct` entre 1 et 100 ; `expiresAt` doit être dans le futur ; code de 3 à 32 caractères (lettres, chiffres, `-`, `_`).
 - Points gagnés : **1 point par tranche de 10 TND**, arrondi à l'inférieur (`259,90 TND → 25 points`). Réglable avec `loyalty.points.amount-per-point`.
-- Le compte est créé **automatiquement au premier paiement** (donc 404 avant le premier paiement).
+- Le compte est créé **automatiquement au premier paiement**. Avant cela, le solde est simplement **0** (réponse 200, pas d'erreur : la page « Points » du frontend n'a pas à gérer un cas d'erreur).
 
-### Sécurité (appliquée par la Gateway)
+### Sécurité (Gateway + le service lui-même)
 
 | Route | Accès |
 |---|---|
-| `POST /loyalty-promotions/promos` | ADMIN |
+| `POST /loyalty-promotions/promos` | ADMIN (Gateway **et** service) |
+| `GET /loyalty-promotions/promos` | ADMIN (le service le vérifie ; **la Gateway n'a pas encore cette règle**, voir section 6) |
 | `GET /loyalty-promotions/loyalty/me` | Utilisateur connecté (token JWT Keycloak valide) |
 | `GET /loyalty-promotions/loyalty/{userId}` | Le propriétaire du compte (`userId` = `sub` du token) ou un ADMIN |
 | `POST /loyalty-promotions/promos/validate` | Utilisateur connecté (le service lui-même laisse cette route ouverte, pour les appels entre services) |
@@ -166,6 +169,18 @@ Loyalty **n'appelle aucun autre service** : il n'a donc aucune dépendance synch
 2. **Qui applique le code promo ?** Le contrat prévoit `POST /promos/validate` mais n'indique pas quel service l'appelle. Proposition : Booking (ou Payment) appelle Loyalty en synchrone (OpenFeign) avant de calculer le total. Dans ce cas, prévoir une réponse de secours si Loyalty est indisponible (par exemple : on continue sans réduction).
 3. ~~Droits d'accès au solde~~ **Résolu** : `GET /loyalty/me` lit l'utilisateur dans le JWT, et `GET /loyalty/{userId}` est réservé au propriétaire ou à un ADMIN (403 sinon).
 4. **Consommateur de `points.added`** : aucun pour l'instant.
+5. **Règle de la Gateway** (fichier de l'équipe, non modifié) : ajouter `GET /loyalty-promotions/promos` réservé à ADMIN. Aujourd'hui le service protège déjà cette route, mais la règle doit aussi exister sur la Gateway.
+6. **Code promo au paiement** : le frontend envoie `promoCode` dans `POST /payments`, mais le service Payment ne l'implémente pas encore. Payment doit appeler Loyalty en synchrone (`POST /promos/validate`, route ouverte aux appels entre services) puis appliquer `discountPct` ; réponse 404 ou 410 → refuser le code.
+7. **Annulation et remboursement** : aujourd'hui les points d'un paiement ne sont jamais retirés. Booking publie `booking.cancelled` (`bookingId`, `userId`, `refundPercent`) et Payment publie `payment.refunded` (seulement `bookingId`). Pour retirer les points au prorata, Loyalty devrait mémoriser les points par `bookingId` et écouter `booking.cancelled`. À valider avec l'équipe.
+
+### Intégration avec les API des coéquipiers (vérifiée dans leur code)
+
+| Service | Ce que Loyalty reçoit ou utilise | État |
+|---|---|---|
+| **Payment** | `payment.done` : `paymentId` (nombre), `bookingId` (UUID en texte), `userId` (= `sub` Keycloak), `amount` ; publié après le dernier versement ; les consommateurs dédupliquent par `eventId` | **Intégré** (format lu et testé) |
+| **Booking** | `booking.cancelled` : `bookingId`, `userId`, `refundPercent` | Non utilisé (voir point 7) |
+| **Cataloge** | Aucun lien avec Loyalty (indiqué dans son README) | Rien à faire |
+| **Frontend** | Page « Points » (`/loyalty/{userId}`, 0 point par défaut), page admin des codes (`GET`/`POST /promos`), vérification d'un code (`/promos/validate`) | **Couvert** par l'API ci-dessus |
 
 ## 7. Speech (environ 1 minute)
 
@@ -173,7 +188,7 @@ Loyalty **n'appelle aucun autre service** : il n'a donc aucune dépendance synch
 >
 > Il gère trois entités : le compte de fidélité, le code promo, et une table des événements déjà traités. La base est **MySQL**, une base dédiée par service, car le solde est une donnée transactionnelle.
 >
-> L'API a trois endpoints : consulter le solde, créer un code promo, réservé à l'admin, et valider un code. Les codes de réponse sont 200, 201, 404, 409 et 410 pour un code expiré.
+> L'API a quatre endpoints : consulter son solde, lister et créer les codes promo, réservés à l'admin, et valider un code. Les codes de réponse sont 200, 201, 403, 409 et 410 pour un code expiré ou désactivé.
 >
 > Côté interactions : quand un paiement réussit, **Payment publie `payment.done` sur RabbitMQ**. Mon service l'écoute et ajoute les points, à raison d'un point par 10 dinars, puis publie `points.added`. J'ai choisi l'**asynchrone** pour que le paiement ne dépende jamais de la fidélité. Si mon service est arrêté, les messages attendent dans la queue, donc aucun point n'est perdu. Un identifiant d'événement évite de créditer deux fois.
 
