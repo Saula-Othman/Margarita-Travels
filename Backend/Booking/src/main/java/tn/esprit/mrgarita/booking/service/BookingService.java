@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +32,9 @@ import java.util.ArrayList;
 @Service
 @Transactional
 public class BookingService {
+
+    /** The refund deadline must not depend on the clock of the server (UTC in Docker). */
+    private static final ZoneId TUNIS = ZoneId.of("Africa/Tunis");
 
     private final BookingRepository bookingRepository;
     private final CancellationPolicyService cancellationPolicyService;
@@ -98,6 +102,20 @@ public class BookingService {
         return changeStatus(booking, status, policyRefundPercent(booking));
     }
 
+    /**
+     * If the client paid while the booking was being cancelled, the money is given back in full.
+     * A payment.done received twice changes nothing: Payment refunds a booking only once.
+     */
+    public void confirmPaid(String id) {
+        Booking booking = findEntity(id);
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            log.warn("Booking {} was paid after its cancellation: asking for a full refund", id);
+            eventPublisher.publishCancelled(booking, 100);
+            return;
+        }
+        changeStatus(booking, BookingStatus.CONFIRMED, 0);
+    }
+
     /** The client did not choose to cancel, so the installments already paid are given back in full. */
     public BookingResponse cancelAfterFailedPayment(String id) {
         return changeStatus(findEntity(id), BookingStatus.CANCELLED, 100);
@@ -146,7 +164,7 @@ public class BookingService {
     private int policyRefundPercent(Booking booking) {
         CancellationPolicy policy = booking.getCancellationPolicy();
         LocalDateTime deadline = departureDate(booking).atStartOfDay().minusHours(policy.getDeadlineHours());
-        return LocalDateTime.now().isAfter(deadline) ? 0 : policy.getRefundPercent();
+        return LocalDateTime.now(TUNIS).isAfter(deadline) ? 0 : policy.getRefundPercent();
     }
 
     private boolean isActive(BookingStatus status) {

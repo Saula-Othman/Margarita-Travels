@@ -47,7 +47,11 @@ public class BookingEventPublisher {
 
     private void send(EventEnvelope event) {
         try {
-            rabbitTemplate.convertAndSend(RabbitMQConfig.EVENTS_EXCHANGE, event.type(), event);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EVENTS_EXCHANGE, event.type(), event, message -> {
+                // Spring adds the name of our Java class, and a service without this class rejects the event
+                message.getMessageProperties().getHeaders().remove("__TypeId__");
+                return message;
+            });
             log.info("Published {}: {}", event.type(), event.data());
         } catch (AmqpException ex) {
             log.error("Could not publish {} {}: {}", event.type(), event.data(), ex.getMessage());

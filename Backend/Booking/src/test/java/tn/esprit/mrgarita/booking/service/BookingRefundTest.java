@@ -109,6 +109,26 @@ class BookingRefundTest {
         verify(publisher, never()).publishCancelled(any(), anyInt());
     }
 
+    @Test
+    void paymentReceivedAfterTheCancellationIsRefundedInFull() {
+        Booking booking = booking(BookingStatus.CANCELLED, 60);
+
+        service.confirmPaid("b1");
+
+        assertEquals(BookingStatus.CANCELLED, booking.getStatus());
+        verify(publisher).publishCancelled(booking, 100);
+    }
+
+    @Test
+    void paymentConfirmsThePendingBooking() {
+        Booking booking = booking(BookingStatus.PENDING, 60);
+
+        service.confirmPaid("b1");
+
+        assertEquals(BookingStatus.CONFIRMED, booking.getStatus());
+        verify(publisher, never()).publishCancelled(any(), anyInt());
+    }
+
     private Booking booking(BookingStatus status, int daysBeforeDeparture) {
         BookingItem item = BookingItem.builder().id("i1").offerId("1").quantity(1)
                 .unitPrice(new BigDecimal("100")).startDate(LocalDate.now().plusDays(daysBeforeDeparture)).build();
