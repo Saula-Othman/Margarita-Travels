@@ -42,4 +42,10 @@ public class LoyaltyAccount {
         this.points += earned;
         this.updatedAt = Instant.now();
     }
+
+    /** The balance never goes below 0. */
+    public void removePoints(long removed) {
+        this.points = Math.max(0, this.points - removed);
+        this.updatedAt = Instant.now();
+    }
 }

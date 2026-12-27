@@ -41,12 +41,21 @@ classDiagram
         +Instant processedAt
     }
 
+    class BookingPoints {
+        +String bookingId  «PK»
+        +String userId
+        +long points
+        +Integer refundPercent
+        +pointsToRemove() long
+    }
+
     class LoyaltyController
     class PromoController
     class LoyaltyService {
         +getAccount(String userId) LoyaltyAccountResponse
         +pointsFor(amount) long
         +handlePaymentDone(event) long
+        +handleBookingCancelled(event) long
     }
     class PromoService {
         +create(request) PromoCodeResponse
@@ -64,7 +73,9 @@ classDiagram
     PaymentDoneListener --> LoyaltyService
     PaymentDoneListener --> PointsEventPublisher
     LoyaltyService --> LoyaltyAccount
+    BookingCancelledListener --> LoyaltyService
     LoyaltyService --> ProcessedEvent
+    LoyaltyService --> BookingPoints
     PromoService --> PromoCode
 ```
 
@@ -75,7 +86,7 @@ classDiagram
 ### Choix de la base : MySQL
 
 - Le solde de points est une donnée **transactionnelle** : l'ajout de points et l'enregistrement de l'`eventId` se font dans la même transaction (tout ou rien). Une base relationnelle ACID est adaptée.
-- Le modèle est simple et structuré (3 tables) : pas besoin de documents (MongoDB) ni de fonctions avancées (PostgreSQL).
+- Le modèle est simple et structuré (4 tables) : pas besoin de documents (MongoDB) ni de fonctions avancées (PostgreSQL).
 - Même technologie que les autres services : un seul savoir-faire pour l'équipe, une image Docker `mysql:8` identique.
 - **Une base par service** : `loyalty_db` est sur son propre serveur MySQL (conteneur `margarita-mysql-loyalty`), aucune base partagée.
 - H2 en mémoire est utilisé uniquement pour les tests automatiques.
@@ -118,6 +129,8 @@ Exchange topic `margarita.events`, clé de routage = nom de l'événement, forma
 | Événement | Sens | Queue | `data` |
 |---|---|---|---|
 | `payment.done` | **Reçu** (publié par Payment) | `loyalty.payment-done` | `paymentId, bookingId, userId, amount` |
+| `booking.cancelled` | **Reçu** (publié par Booking) | `loyalty.booking-cancelled` | `bookingId, userId, refundPercent` |
+| `payment.refunded` | **Reçu** (publié par Payment) | `loyalty.booking-cancelled` | `bookingId, userId, refundPercent` |
 | `points.added` | **Publié** | – (aucun consommateur pour l'instant) | `userId, points` |
 
 ## 5. Interactions avec les autres services
@@ -170,15 +183,15 @@ Loyalty **n'appelle aucun autre service** : il n'a donc aucune dépendance synch
 3. ~~Droits d'accès au solde~~ **Résolu** : `GET /loyalty/me` lit l'utilisateur dans le JWT, et `GET /loyalty/{userId}` est réservé au propriétaire ou à un ADMIN (403 sinon).
 4. **Consommateur de `points.added`** : aucun pour l'instant.
 5. **Règle de la Gateway** (fichier de l'équipe, non modifié) : ajouter `GET /loyalty-promotions/promos` réservé à ADMIN. Aujourd'hui le service protège déjà cette route, mais la règle doit aussi exister sur la Gateway.
-6. **Code promo au paiement** : le frontend envoie `promoCode` dans `POST /payments`, mais le service Payment ne l'implémente pas encore. Payment doit appeler Loyalty en synchrone (`POST /promos/validate`, route ouverte aux appels entre services) puis appliquer `discountPct` ; réponse 404 ou 410 → refuser le code.
-7. **Annulation et remboursement** : aujourd'hui les points d'un paiement ne sont jamais retirés. Booking publie `booking.cancelled` (`bookingId`, `userId`, `refundPercent`) et Payment publie `payment.refunded` (seulement `bookingId`). Pour retirer les points au prorata, Loyalty devrait mémoriser les points par `bookingId` et écouter `booking.cancelled`. À valider avec l'équipe.
+6. ~~Code promo au paiement~~ **Résolu** : Payment appelle `POST /promos/validate` avec OpenFeign au premier versement, puis applique `discountPct`.
+7. ~~Annulation et remboursement~~ **Résolu** : les points de chaque réservation sont mémorisés dans `booking_points`. Loyalty écoute `booking.cancelled` et retire les points au prorata de `refundPercent` (25 points remboursés à 50 % : 12 points retirés). Un remboursement fait par un agent dans Payment arrive avec `payment.refunded` : même file, même traitement, et les points ne sont retirés qu'une fois.
 
 ### Intégration avec les API des coéquipiers (vérifiée dans leur code)
 
 | Service | Ce que Loyalty reçoit ou utilise | État |
 |---|---|---|
 | **Payment** | `payment.done` : `paymentId` (nombre), `bookingId` (UUID en texte), `userId` (= `sub` Keycloak), `amount` ; publié après le dernier versement ; les consommateurs dédupliquent par `eventId` | **Intégré** (format lu et testé) |
-| **Booking** | `booking.cancelled` : `bookingId`, `userId`, `refundPercent` | Non utilisé (voir point 7) |
+| **Booking** | `booking.cancelled` : `bookingId`, `userId`, `refundPercent` | **Intégré** (format lu et testé) |
 | **Cataloge** | Aucun lien avec Loyalty (indiqué dans son README) | Rien à faire |
 | **Frontend** | Page « Points » (`/loyalty/{userId}`, 0 point par défaut), page admin des codes (`GET`/`POST /promos`), vérification d'un code (`/promos/validate`) | **Couvert** par l'API ci-dessus |
 
@@ -186,7 +199,7 @@ Loyalty **n'appelle aucun autre service** : il n'a donc aucune dépendance synch
 
 > Je suis responsable du microservice **Loyalty et Promotions**. Il a deux responsabilités : le **solde de points** de chaque client et les **codes promo**.
 >
-> Il gère trois entités : le compte de fidélité, le code promo, et une table des événements déjà traités. La base est **MySQL**, une base dédiée par service, car le solde est une donnée transactionnelle.
+> Il gère quatre entités : le compte de fidélité, le code promo, les points de chaque réservation, et une table des événements déjà traités. La base est **MySQL**, une base dédiée par service, car le solde est une donnée transactionnelle.
 >
 > L'API a quatre endpoints : consulter son solde, lister et créer les codes promo, réservés à l'admin, et valider un code. Les codes de réponse sont 200, 201, 403, 409 et 410 pour un code expiré ou désactivé.
 >
