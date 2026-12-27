@@ -8,5 +8,5 @@ import tn.esprit.mrgarita.reclamation.entity.Categorie;
 public record ReclamationUpdateRequest(@NotBlank @Size(max = 150) String sujet,
                                        @NotBlank @Size(max = 5000) String description,
                                        @NotNull Categorie categorie,
-                                       @Positive Long bookingId) {
+                                       @Pattern(regexp = "[0-9a-fA-F-]{36}") String bookingId) {
 }

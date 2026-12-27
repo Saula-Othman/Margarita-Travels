@@ -1,5 +1,7 @@
 package tn.esprit.mrgarita.reclamation.controller;
 
+import tn.esprit.mrgarita.reclamation.client.BookingClient;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -29,6 +31,9 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -51,6 +56,9 @@ class ReclamationHttpTest {
     @Autowired
     private KeyPair cleJwt;
 
+    @MockitoBean
+    private BookingClient booking;
+
     @Test
     void controleLesRolesLesProprietairesEtLesTransitions() throws Exception {
         var client = compte("client-a", "CLIENT");
@@ -69,7 +77,7 @@ class ReclamationHttpTest {
 
         mvc.perform(post(detail + "/reponses").with(agent).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Nous vérifions votre demande.\"}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.agentId").value("agent-a"));
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.auteurId").value("agent-a"));
         mvc.perform(get(detail + "/reponses").with(client))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].message").value("Nous vérifions votre demande."));
         modifierStatut(detail, agent, "RESOLUE")
@@ -107,7 +115,7 @@ class ReclamationHttpTest {
 
         mvc.perform(get("/tickets/" + id).with(client))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
-                .andExpect(jsonPath("$.messages").isEmpty());
+                .andExpect(jsonPath("$.messages.length()").value(1));
         mvc.perform(get(RACINE + "/" + id).with(client))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.sujet").value("Demande de confirmation"));
         mvc.perform(post("/tickets/" + id + "/messages").with(agent).contentType(MediaType.APPLICATION_JSON)
@@ -116,8 +124,41 @@ class ReclamationHttpTest {
         mvc.perform(patch("/tickets/" + id + "/status").with(agent).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"CLOSED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"))
-                .andExpect(jsonPath("$.messages[0].sender").value("agent-ticket"));
+                .andExpect(jsonPath("$.messages[1].sender").value("AGENCY"));
         mvc.perform(get(RACINE + "/" + id).with(client)).andExpect(jsonPath("$.statut").value("RESOLUE"));
+    }
+
+    @Test
+    void ouvreUnTicketLieAUneReservationEtLaisseLeClientRepondre() throws Exception {
+        String reservation = "e6ec599a-693a-423c-b52d-5d29f5d645b5";
+        when(booking.lire(eq(reservation), anyString()))
+                .thenReturn(new BookingClient.BookingDetails(reservation, "client-resa"));
+        var client = compte("client-resa", "CLIENT");
+        var autre = compte("client-curieux", "CLIENT");
+        String demande = "{\"subject\":\"Hôtel fermé\",\"content\":\"Personne à l'accueil\",\"bookingId\":\""
+                + reservation + "\"}";
+
+        String corps = mvc.perform(post("/tickets").with(client).contentType(MediaType.APPLICATION_JSON)
+                        .content(demande))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.bookingId").value(reservation))
+                .andExpect(jsonPath("$.messages[0].content").value("Personne à l'accueil"))
+                .andReturn().getResponse().getContentAsString();
+        String messages = "/tickets/" + json.readTree(corps).get("id").asLong() + "/messages";
+        mvc.perform(post("/tickets").with(autre).contentType(MediaType.APPLICATION_JSON).content(demande))
+                .andExpect(status().isForbidden());
+
+        String reponse = "{\"content\":\"Avez-vous des nouvelles ?\"}";
+        mvc.perform(post(messages).with(client).contentType(MediaType.APPLICATION_JSON).content(reponse))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.sender").value("CLIENT"));
+        mvc.perform(post(messages).with(autre).contentType(MediaType.APPLICATION_JSON).content(reponse))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get("/tickets").with(client))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].messages.length()").value(2));
+        mvc.perform(get("/tickets").with(autre)).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/tickets").with(compte("agent-liste", "AGENT")))
+                .andExpect(jsonPath("$[?(@.userId == 'client-resa')]").isNotEmpty());
     }
 
     @Test

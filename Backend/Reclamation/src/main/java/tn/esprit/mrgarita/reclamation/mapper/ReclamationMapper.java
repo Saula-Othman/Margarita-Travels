@@ -23,6 +23,6 @@ public final class ReclamationMapper {
 
     public static ReponseResponse versDto(Reponse reponse) {
         return new ReponseResponse(reponse.getId(), reponse.getMessage(), reponse.getDateReponse(),
-                reponse.getAgentId());
+                reponse.getAuteurId());
     }
 }

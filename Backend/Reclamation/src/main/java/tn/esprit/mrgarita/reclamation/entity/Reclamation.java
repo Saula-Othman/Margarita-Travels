@@ -50,20 +50,20 @@ public class Reclamation {
     @Column(name = "client_id", nullable = false, updatable = false)
     private String clientId;
 
-    @Column(name = "booking_id")
-    private Long bookingId;
+    @Column(name = "booking_id", length = 36)
+    private String bookingId;
 
     @OneToMany(mappedBy = "reclamation", cascade = CascadeType.REMOVE)
     private List<Reponse> reponses = new ArrayList<>();
 
     public Reclamation(String clientId, String sujet, String description,
-                       Categorie categorie, Long bookingId, Instant maintenant) {
+                       Categorie categorie, String bookingId, Instant maintenant) {
         this.clientId = clientId;
         this.dateCreation = maintenant;
         modifier(sujet, description, categorie, bookingId, maintenant);
     }
 
-    public void modifier(String sujet, String description, Categorie categorie, Long bookingId, Instant maintenant) {
+    public void modifier(String sujet, String description, Categorie categorie, String bookingId, Instant maintenant) {
         this.sujet = sujet;
         this.description = description;
         this.categorie = categorie;
@@ -90,12 +90,12 @@ public class Reclamation {
         this.dateModification = maintenant;
     }
 
-    public Reponse ajouterReponse(String agentId, String message, Instant maintenant) {
+    public Reponse ajouterReponse(String auteurId, String message, Instant maintenant) {
         if (statut.estCloturee()) {
             throw new RegleReclamationException("La réclamation est clôturée.");
         }
         dateModification = maintenant;
-        var reponse = new Reponse(this, agentId, message, maintenant);
+        var reponse = new Reponse(this, auteurId, message, maintenant);
         reponses.add(reponse);
         return reponse;
     }

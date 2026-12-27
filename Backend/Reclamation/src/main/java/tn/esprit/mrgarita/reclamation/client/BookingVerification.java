@@ -15,15 +15,10 @@ public class BookingVerification {
         this.client = client;
     }
 
-    public void verifier(Long bookingId, Jwt jwt) {
+    /** Le userId de Booking est le claim "sub" de Keycloak, comme dans toute l'équipe. */
+    public void verifier(String bookingId, Jwt jwt) {
         if (bookingId == null) {
             return;
-        }
-
-        Object utilisateur = jwt.getClaim("user_id");
-        if (utilisateur == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Le lien entre le compte Keycloak et Booking n'est pas configuré.");
         }
 
         BookingClient.BookingDetails details;
@@ -40,7 +35,7 @@ public class BookingVerification {
         if (details == null || !bookingId.equals(details.id()) || details.userId() == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Réponse Booking incomplète.");
         }
-        if (!details.userId().toString().equals(utilisateur.toString())) {
+        if (!details.userId().equals(jwt.getSubject())) {
             throw new AccessDeniedException("Cette réservation ne vous appartient pas.");
         }
     }

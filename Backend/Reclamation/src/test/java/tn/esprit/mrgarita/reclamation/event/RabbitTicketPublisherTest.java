@@ -35,7 +35,7 @@ class RabbitTicketPublisherTest {
 
     @Test
     void transmetLeContratApresCommitEtIgnoreLeRollback() {
-        var event = TicketEvent.creer("ticket.opened", 42L, 12L);
+        var event = TicketEvent.creer("ticket.opened", 42L, "e6ec599a-693a-423c-b52d-5d29f5d645b5");
         transaction.executeWithoutResult(status -> {
             events.publishEvent(event);
             verify(rabbit, never()).send(anyString(), anyString(), any(Message.class));
@@ -45,10 +45,10 @@ class RabbitTicketPublisherTest {
         var body = json.readTree(message.getValue().getBody());
         assertEquals("ticket.opened", body.get("type").asString());
         assertEquals(42L, body.at("/data/ticketId").asLong());
-        assertEquals(12L, body.at("/data/bookingId").asLong());
+        assertEquals("e6ec599a-693a-423c-b52d-5d29f5d645b5", body.at("/data/bookingId").asString());
 
         transaction.executeWithoutResult(status -> {
-            events.publishEvent(TicketEvent.creer("ticket.closed", 42L, 12L));
+            events.publishEvent(TicketEvent.creer("ticket.closed", 42L, "e6ec599a-693a-423c-b52d-5d29f5d645b5"));
             status.setRollbackOnly();
         });
         verify(rabbit, never()).send(eq("margarita.events"), eq("ticket.closed"), any(Message.class));

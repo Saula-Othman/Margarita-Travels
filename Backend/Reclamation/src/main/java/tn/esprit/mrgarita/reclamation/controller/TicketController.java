@@ -1,5 +1,9 @@
 package tn.esprit.mrgarita.reclamation.controller;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import java.util.ArrayList;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -47,12 +51,26 @@ public class TicketController {
         return ResponseEntity.created(location).body(ticket);
     }
 
+    @GetMapping
+    @Operation(summary = "Lister les tickets : un client voit les siens, l'équipe voit tout")
+    @ApiResponse(responseCode = "200", description = "Opération réussie")
+    public ResponseEntity<List<Ticket>> lister(@RequestParam(defaultValue = "0") @Min(0) @Max(1_000_000) int page,
+                                               @RequestParam(defaultValue = "100") @Min(1) @Max(100) int size,
+                                               JwtAuthenticationToken utilisateur) {
+        var recents = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "dateCreation", "id"));
+        var resultat = tickets.rechercher(new FiltreReclamation(null, null, null, null, null), recents, utilisateur)
+                .content();
+        var reponses = messages.lireParReclamation(resultat.stream().map(ReclamationResponse::id).toList());
+        return ResponseEntity.ok(resultat.stream()
+                .map(ticket -> versTicket(ticket, reponses.getOrDefault(ticket.id(), List.of()))).toList());
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Consulter un ticket et ses messages")
     @ApiResponse(responseCode = "200", description = "Opération réussie")
     public ResponseEntity<Ticket> lire(@PathVariable long id, JwtAuthenticationToken utilisateur) {
         var ticket = tickets.lire(id, utilisateur);
-        return ResponseEntity.ok(versTicket(ticket, lireMessages(id, utilisateur)));
+        return ResponseEntity.ok(versTicket(ticket, messages.lire(id, utilisateur)));
     }
 
     @PostMapping("/{id}/messages")
@@ -62,7 +80,8 @@ public class TicketController {
     public ResponseEntity<Message> ajouter(@PathVariable long id, @Valid @RequestBody AjouterMessage request,
                                           JwtAuthenticationToken utilisateur) {
         var reponse = messages.ajouter(id, new ReponseRequest(request.content()), utilisateur);
-        return ResponseEntity.status(HttpStatus.CREATED).body(versMessage(reponse));
+        String client = tickets.lire(id, utilisateur).clientId();
+        return ResponseEntity.status(HttpStatus.CREATED).body(versMessage(reponse, client));
     }
 
     @PatchMapping("/{id}/status")
@@ -73,25 +92,26 @@ public class TicketController {
         var ticket = request.status() == Status.CLOSED
                 ? tickets.cloturerTicket(id, utilisateur)
                 : tickets.changerStatut(id, request.status().interne, utilisateur);
-        return ResponseEntity.ok(versTicket(ticket, lireMessages(id, utilisateur)));
+        return ResponseEntity.ok(versTicket(ticket, messages.lire(id, utilisateur)));
     }
 
-    private List<Message> lireMessages(long id, JwtAuthenticationToken utilisateur) {
-        return messages.lire(id, utilisateur).stream().map(TicketController::versMessage).toList();
+    private static Message versMessage(ReponseResponse reponse, String clientId) {
+        return new Message(reponse.id(), reponse.auteurId().equals(clientId) ? Sender.CLIENT : Sender.AGENCY,
+                reponse.message());
     }
 
-    private static Message versMessage(ReponseResponse reponse) {
-        return new Message(reponse.id(), reponse.agentId(), reponse.message());
-    }
-
-    private Ticket versTicket(ReclamationResponse response, List<Message> historique) {
+    /** Le premier message (id 0) est la description écrite par le client à l'ouverture. */
+    private static Ticket versTicket(ReclamationResponse response, List<ReponseResponse> reponses) {
+        var historique = new ArrayList<Message>();
+        historique.add(new Message(0, Sender.CLIENT, response.description()));
+        reponses.forEach(reponse -> historique.add(versMessage(reponse, response.clientId())));
         return new Ticket(response.id(), response.clientId(), response.bookingId(), response.sujet(),
                 Status.depuis(response.statut()), historique);
     }
 
     @JsonIgnoreProperties({"id", "userId", "status", "messages"})
-    public record OuvrirTicket(@NotBlank @Size(max = 150) String subject, @Positive Long bookingId,
-                               @Size(max = 5000) String description, Categorie category) {
+    public record OuvrirTicket(@NotBlank @Size(max = 150) String subject, @Pattern(regexp = "[0-9a-fA-F-]{36}") String bookingId,
+                               @JsonAlias("content") @Size(max = 5000) String description, Categorie category) {
     }
 
     @JsonIgnoreProperties({"id", "sender"})
@@ -101,10 +121,15 @@ public class TicketController {
     public record MettreAJourStatus(@NotNull Status status) {
     }
 
-    public record Ticket(long id, String userId, Long bookingId, String subject, Status status, List<Message> messages) {
+    public record Ticket(long id, String userId, String bookingId, String subject, Status status, List<Message> messages) {
     }
 
-    public record Message(long id, String sender, String content) {
+    public record Message(long id, Sender sender, String content) {
+    }
+
+    public enum Sender {
+        CLIENT,
+        AGENCY
     }
 
     public enum Status {

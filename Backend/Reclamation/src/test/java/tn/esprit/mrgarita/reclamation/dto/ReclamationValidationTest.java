@@ -8,9 +8,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ReclamationValidationTest {
     @Test
-    void refuseSujetVideDescriptionTropLongueCategorieAbsenteEtReservationNegative() {
+    void refuseSujetVideDescriptionTropLongueCategorieAbsenteEtReservationInvalide() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var demande = new ReclamationRequest(" ", "x".repeat(5001), null, -1L);
+            var demande = new ReclamationRequest(" ", "x".repeat(5001), null, "17");
             assertThat(factory.getValidator().validate(demande))
                     .extracting(violation -> violation.getPropertyPath().toString())
                     .containsExactlyInAnyOrder("sujet", "description", "categorie", "bookingId");

@@ -27,7 +27,7 @@ public class ReponseController {
     }
 
     @PostMapping
-    @Operation(summary = "Ajouter une réponse en tant qu'agent ou administrateur")
+    @Operation(summary = "Répondre : le client propriétaire, un agent ou un administrateur")
     @ApiResponse(responseCode = "201", description = "Réponse ajoutée")
     @ApiResponse(responseCode = "400", description = "Message invalide")
     @ApiResponse(responseCode = "409", description = "Réclamation clôturée")

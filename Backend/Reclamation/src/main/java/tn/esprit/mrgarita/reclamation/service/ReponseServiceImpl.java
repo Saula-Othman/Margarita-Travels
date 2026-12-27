@@ -1,5 +1,8 @@
 package tn.esprit.mrgarita.reclamation.service;
 
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -26,9 +29,9 @@ public class ReponseServiceImpl implements IReponseService {
     @Override
     @Transactional
     public ReponseResponse ajouter(long reclamationId, ReponseRequest request, JwtAuthenticationToken utilisateur) {
-        AccesReclamation.exigerEquipe(utilisateur);
         var reclamation = reclamations.verrouiller(reclamationId)
                 .orElseThrow(() -> new ReclamationIntrouvableException(reclamationId));
+        AccesReclamation.exigerLecture(reclamation, utilisateur);
         var reponse = reclamation.ajouterReponse(utilisateur.getToken().getSubject(),
                 request.message().strip(), Instant.now());
         return ReclamationMapper.versDto(reponses.save(reponse));
@@ -41,5 +44,12 @@ public class ReponseServiceImpl implements IReponseService {
         AccesReclamation.exigerLecture(reclamation, utilisateur);
         return reponses.findByReclamationIdOrderByDateReponseAscIdAsc(reclamationId).stream()
                 .map(ReclamationMapper::versDto).toList();
+    }
+
+    @Override
+    public Map<Long, List<ReponseResponse>> lireParReclamation(Collection<Long> reclamationIds) {
+        return reponses.findByReclamationIdInOrderByDateReponseAscIdAsc(reclamationIds).stream()
+                .collect(Collectors.groupingBy(reponse -> reponse.getReclamation().getId(),
+                        Collectors.mapping(ReclamationMapper::versDto, Collectors.toList())));
     }
 }

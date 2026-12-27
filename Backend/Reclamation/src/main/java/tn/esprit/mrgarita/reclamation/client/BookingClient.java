@@ -9,8 +9,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 @FeignClient(name = "Booking", url = "${reclamation.booking.url:}")
 public interface BookingClient {
     @GetMapping("/bookings/{id}")
-    BookingDetails lire(@PathVariable("id") long id, @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization);
+    BookingDetails lire(@PathVariable("id") String id, @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization);
 
-    record BookingDetails(Long id, Long userId) {
+    record BookingDetails(String id, String userId) {
     }
 }

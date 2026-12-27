@@ -25,7 +25,7 @@ class ReclamationRepositoryTest {
         reclamations.save(reclamation("client-1", "Erreur 5%"));
         reclamations.save(reclamation("client-1", "Erreur 50"));
         reclamations.save(reclamation("client-2", "Erreur 5%"));
-        var filtre = new FiltreReclamation(StatutReclamation.EN_ATTENTE, null, Categorie.PAIEMENT, "5%", 4L);
+        var filtre = new FiltreReclamation(StatutReclamation.EN_ATTENTE, null, Categorie.PAIEMENT, "5%", "e6ec599a-693a-423c-b52d-5d29f5d645b5");
 
         var page = reclamations.findAll(ReclamationSpecifications.filtrer(filtre, "client-1", false),
                 PageRequest.ofSize(10));
@@ -46,6 +46,6 @@ class ReclamationRepositoryTest {
     }
 
     private Reclamation reclamation(String client, String sujet) {
-        return new Reclamation(client, sujet, "Description", Categorie.PAIEMENT, 4L, Instant.now());
+        return new Reclamation(client, sujet, "Description", Categorie.PAIEMENT, "e6ec599a-693a-423c-b52d-5d29f5d645b5", Instant.now());
     }
 }

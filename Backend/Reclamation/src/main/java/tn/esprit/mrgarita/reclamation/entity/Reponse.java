@@ -21,15 +21,15 @@ public class Reponse {
     private Instant dateReponse;
 
     @Column(nullable = false, updatable = false)
-    private String agentId;
+    private String auteurId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "reclamation_id", nullable = false, updatable = false)
     private Reclamation reclamation;
 
-    Reponse(Reclamation reclamation, String agentId, String message, Instant dateReponse) {
+    Reponse(Reclamation reclamation, String auteurId, String message, Instant dateReponse) {
         this.reclamation = reclamation;
-        this.agentId = agentId;
+        this.auteurId = auteurId;
         this.message = message;
         this.dateReponse = dateReponse;
     }
