@@ -108,15 +108,31 @@ Events published: `payment.done`, `payment.failed`.
 
 ### Reviews (port 8085, `reviews_db`) - Mohamed Hadrich
 
-Entity: `Review(id, userId, offerId, rating, comment)`
+Entities: `Review(id, userId, offerId, rating, comment, originalLanguage, status)`, `AgencyReply(id, agentId, content, language)`, `Criterion(id, name, active)`, `ReviewCriterionRating`, `ReviewReport`, `ReviewTranslation`, `ReviewEligibility(userId, offerId, bookingId)`, `BadWord(id, word, language)`. One review has at most one reply, written by an agent or an admin.
+
+`status` is `VISIBLE`, `REPORTED` or `HIDDEN`. `?lang=en|fr|ar` translates the comment and the reply (LibreTranslate, port 5000). The author always comes from the token.
 
 | Method | URI | Description | Responses |
 |---|---|---|---|
-| POST | /reviews | Add a review | 201, 400, 403 |
-| GET | /offers/{id}/reviews | Reviews of an offer | 200 |
-| DELETE | /reviews/{id} | Delete a review | 204, 404 |
+| GET | /offers/{offerId}/reviews?page&size&sort&rating&lang | Visible reviews of an offer (public). `sort`: `recent`, `best`, `worst` | 200, 400 |
+| GET | /offers/{offerId}/reviews/stats | Average, number of reviews, stars, average by criterion (public) | 200 |
+| GET | /reviews/{id}?lang | One review | 200, 404 |
+| POST | /reviews | Add a review, body `{offerId, rating, comment, criteria}` (CLIENT, after the trip) | 201, 400, 403, 409 |
+| PUT | /reviews/{id} | Edit my review (author) | 200, 400, 403, 404 |
+| DELETE | /reviews/{id} | Delete a review (author, AGENT, ADMIN) | 204, 403, 404 |
+| GET | /reviews/me | My reviews (CLIENT) | 200 |
+| GET | /reviews/me/eligible | Offers I can still review (CLIENT) | 200 |
+| POST | /reviews/{id}/report | Report a review, body `{reason}` (signed-in user) | 201, 400, 404, 409 |
+| GET | /reviews?status&page&size | All the reviews, for moderation (AGENT, ADMIN) | 200, 403 |
+| PATCH | /reviews/{id}/status | Show or hide a review, body `{status}` (AGENT, ADMIN) | 200, 400, 404 |
+| POST / PUT | /reviews/{id}/reply | Write or edit the reply of the agency, body `{content}` (AGENT, ADMIN) | 200, 400, 403, 404 |
+| DELETE | /reviews/{id}/reply | Delete the reply (AGENT, ADMIN) | 204, 404 |
+| GET / POST | /criteria | List the criteria (signed-in user), add one (ADMIN) | 200, 201, 409 |
+| DELETE | /criteria/{id} | Disable a criterion (ADMIN) | 204, 404 |
+| GET / POST | /bad-words | List or add forbidden words (ADMIN) | 200, 201, 409 |
+| DELETE | /bad-words/{id} | Remove a forbidden word (ADMIN) | 204, 404 |
 
-Listens to: `booking.completed` (a client can review only after a completed booking).
+Listens to: `booking.completed` (a client can review only after a completed booking; `data` is `{bookingId, userId, offerIds}`, a list because a booking can have several offers), `offer.updated` (hides the reviews of a deleted offer).
 Event published: `review.created`.
 
 ### Reclamation (port 8086, `reclamation_db`) - Bilel Nagati
