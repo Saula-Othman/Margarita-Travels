@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tn.esprit.mrgarita.booking.client.CatalogueClient;
+import tn.esprit.mrgarita.booking.config.DefaultPolicies;
 import tn.esprit.mrgarita.booking.dto.OfferResponse;
 import tn.esprit.mrgarita.booking.entity.Booking;
 import tn.esprit.mrgarita.booking.entity.BookingItem;
@@ -29,9 +30,11 @@ import java.util.List;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -110,7 +113,8 @@ class BookingSecurityTests {
     void clientCannotConfirmABookingWithoutPaying() throws Exception {
         String body = "{\"status\":\"CONFIRMED\"}";
         mvc.perform(json(patch("/bookings/" + mine + "/status"), body)).andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value("A valid token is required"));
+                .andExpect(jsonPath("$.message").value("A valid token is required"))
+                .andExpect(jsonPath("$.path").value("/bookings/" + mine + "/status"));
         check(json(patch("/bookings/" + mine + "/status"), body), "client-token", 403);
         check(json(patch("/bookings/" + mine + "/status"), body), "agent-token", 200);
     }
@@ -146,6 +150,42 @@ class BookingSecurityTests {
                         .header("Authorization", "Bearer client-token"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.createdAt").value(endsWith("Z")));
+    }
+
+    @Test
+    void aTripInThePastIsRefusedBeforeTakingSeats() throws Exception {
+        String body = """
+                {"userId":"id-client","cancellationPolicyId":"%s","items":[{"offerId":"1","quantity":1,"startDate":"%s"}]}""";
+        mvc.perform(json(post("/bookings"), body.formatted(policy.getId(), LocalDate.now().minusDays(2)))
+                        .header("Authorization", "Bearer client-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(startsWith("items[0].startDate: ")));
+        verifyNoInteractions(catalogue);
+    }
+
+    @Test
+    void errorsHaveTheFormatOfTheTeam() throws Exception {
+        mvc.perform(patch("/bookings/unknown/cancel").header("Authorization", "Bearer agent-token"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Booking not found: unknown"))
+                .andExpect(jsonPath("$.path").value("/bookings/unknown/cancel"))
+                .andExpect(jsonPath("$.timestamp").exists());
+        mvc.perform(delete("/cancellation-policies/" + policy.getId()).header("Authorization", "Bearer agent-token"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").exists());
+        mvc.perform(json(post("/bookings"), "not json").header("Authorization", "Bearer client-token"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void anEmptyDatabaseGetsThreePoliciesOnce() {
+        bookings.deleteAll();
+        policies.deleteAll();
+        DefaultPolicies defaults = new DefaultPolicies(policies);
+        defaults.run(null);
+        defaults.run(null);
+        assertEquals(3, policies.count());
     }
 
     @Test

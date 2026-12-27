@@ -37,7 +37,7 @@ class BookingRefundTest {
 
     @BeforeEach
     void setUp() {
-        service = new BookingService(repository, mock(CancellationPolicyService.class), catalogue, publisher);
+        service = new BookingServiceImpl(repository, mock(CancellationPolicyService.class), catalogue, publisher);
         when(repository.saveAndFlush(any(Booking.class))).thenAnswer(call -> call.getArgument(0));
     }
 

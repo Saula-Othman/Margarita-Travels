@@ -76,16 +76,23 @@ Event published: `offer.updated` on exchange `margarita.events` (topic, routing 
 
 ### Booking (port 8083, `booking_db`) - Aziz Ben Rebai
 
-Entities: `Booking(id, userId, offerId, status, totalPrice)`, `Traveler(id, fullName, age)`. One booking has one or more travelers.
+Entities: `Booking(id, userId, status, totalPrice, createdAt, cancellationPolicy)`, `BookingItem(id, offerId, quantity, unitPrice, startDate)`, `CancellationPolicy(id, deadlineHours, refundPercent)`. One booking has one or more items. The IDs of this service are UUIDs (text).
+
+`status` is `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED` or `REFUNDED`.
 
 | Method | URI | Description | Responses |
 |---|---|---|---|
-| POST | /bookings | Create a booking | 201, 400, 409 |
-| GET | /bookings/{id} | Booking details | 200, 404 |
-| PATCH | /bookings/{id}/cancel | Cancel a booking | 200, 404, 409 |
+| POST | /bookings | Create a booking and take the seats, body `{userId, cancellationPolicyId, items: [{offerId, quantity, startDate}]}` | 201, 400, 403, 404, 409, 503 |
+| GET | /bookings?userId | A client gets his own bookings, AGENT and ADMIN get all | 200, 403 |
+| GET | /bookings/{id} | Booking details (owner, AGENT, ADMIN, other services) | 200, 404 |
+| PATCH | /bookings/{id}/cancel | Cancel, returns `{bookingId, status, refundPercent, refundAmount}` | 200, 404, 409 |
+| PATCH | /bookings/{id}/status | Change the status, `COMPLETED` after the trip (AGENT, ADMIN) | 200, 403, 404, 409 |
+| GET / POST | /cancellation-policies | List (signed-in user), create (AGENT, ADMIN) | 200, 201, 400, 403 |
+| GET / PUT / DELETE | /cancellation-policies/{id} | One policy. 409 if a booking uses it | 200, 204, 403, 404, 409 |
 
-Calls: Cataloge (REST, check availability; fallback: answer 503 or refuse the booking if Cataloge is down).
-Events published: `booking.created`, `booking.cancelled`, `booking.completed`.
+Calls: Cataloge (REST, OpenFeign) to check, take and give back seats. If Cataloge is down: 503, nothing is saved.
+Listens to: `payment.done` (CONFIRMED), `payment.failed` (CANCELLED), `payment.refunded` (REFUNDED).
+Events published: `booking.cancelled`, `booking.completed`.
 
 ### Payment (port 8084, `payment_db`) - Omaima Akari
 

@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,10 +16,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import tn.esprit.mrgarita.booking.dto.ApiError;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.net.URI;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -79,11 +78,9 @@ public class SecurityConfig {
 
     private void writeError(HttpStatus status, String message, HttpServletRequest req, HttpServletResponse res)
             throws IOException {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, message);
-        problem.setInstance(URI.create(req.getRequestURI()));
         res.setStatus(status.value());
-        res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
         res.setCharacterEncoding("UTF-8");
-        res.getWriter().write(objectMapper.writeValueAsString(problem));
+        res.getWriter().write(objectMapper.writeValueAsString(ApiError.of(status, message, req.getRequestURI())));
     }
 }
