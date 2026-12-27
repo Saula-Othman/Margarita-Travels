@@ -12,6 +12,7 @@ import { RouteLine } from '../../../shared/ui/route-line';
 import { ReviewList } from '../../reviews/review-list';
 import { OFFER_TYPES, TRANSPORT_MODES, placeOf } from '../cataloge.models';
 import { OfferCard } from '../components/offer-card';
+import { OfferRating } from '../components/offer-rating';
 import { SeatsLeft } from '../components/seats-left';
 import { OfferService } from '../offer.service';
 import { TransportationService } from '../transportation.service';
@@ -30,6 +31,7 @@ import { TransportationService } from '../transportation.service';
     RouteLine,
     SeatsLeft,
     OfferCard,
+    OfferRating,
     ReviewList,
   ],
   templateUrl: './offer-details.html',
@@ -56,7 +58,13 @@ export class OfferDetails {
   protected readonly transports = toSignal(
     toObservable(this.destinationId).pipe(
       switchMap((id) =>
-        id ? this.transportationService.search({ arrivalId: id, available: true }) : of([]),
+        id
+          ? this.transportationService.search({
+              arrivalId: id,
+              available: true,
+              departureAfter: new Date().toISOString(),
+            })
+          : of([]),
       ),
       map((list) =>
         list

@@ -20,6 +20,11 @@ export interface Offer {
   userId: string;
   createdAt: string;
   destination: Destination;
+  /** From Reviews. null when nobody has reviewed the offer. */
+  averageRating: number | null;
+  reviewCount: number;
+  /** Finished trips, from Booking. */
+  bookingCount: number;
 }
 
 export interface Transportation {

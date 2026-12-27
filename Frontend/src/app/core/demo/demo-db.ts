@@ -74,6 +74,9 @@ export class DemoDb {
     userId: AGENT,
     createdAt: inDays(-40 + i * 2),
     destination: this.city(city),
+    averageRating: null,
+    reviewCount: 0,
+    bookingCount: 0,
   }));
 
   readonly transportations: Transportation[] = (
@@ -343,6 +346,19 @@ export class DemoDb {
     address,
     createdAt: inDays(-60 + i * 7),
   }));
+
+  constructor() {
+    for (const offer of this.offers) {
+      const ratings = this.reviews.filter((r) => r.offerId === offer.id).map((r) => r.rating);
+      offer.reviewCount = ratings.length;
+      offer.averageRating = ratings.length
+        ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length
+        : null;
+      offer.bookingCount = this.bookings.filter(
+        (b) => b.offerId === offer.id && b.status === 'COMPLETED',
+      ).length;
+    }
+  }
 
   nextId(list: { id: number }[]): number {
     return Math.max(0, ...list.map((item) => item.id)) + 1;

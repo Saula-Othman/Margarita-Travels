@@ -10,6 +10,5 @@ public record OfferRequest(
         @NotNull OfferType type,
         @NotNull @DecimalMin(value = "0.0", inclusive = false) BigDecimal price,
         @Min(0) int availableSeats,
-        @NotNull Long destinationId,
-        @NotBlank String userId) {
+        @NotNull Long destinationId) {
 }

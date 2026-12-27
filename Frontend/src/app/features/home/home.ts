@@ -62,6 +62,14 @@ export class Home {
     ),
   );
 
+  /** Empty until a first trip is finished: the section is then hidden. */
+  protected readonly mostBooked = computed(() =>
+    this.offers()
+      .filter((o) => o.bookingCount > 0)
+      .sort((a, b) => b.bookingCount - a.bookingCount)
+      .slice(0, 4),
+  );
+
   protected readonly almostFull = computed(() =>
     [...this.offers()].sort((a, b) => a.availableSeats - b.availableSeats).slice(0, 4),
   );

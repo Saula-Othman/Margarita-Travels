@@ -82,6 +82,22 @@
   <div class="container"><app-departures-board /></div>
 </section>
 
+@if (mostBooked().length) {
+  <section class="container last">
+    <div class="page-head">
+      <div>
+        <h2 class="title-lg">Most booked</h2>
+        <p>The trips our travelers choose the most.</p>
+      </div>
+    </div>
+    <div class="cards">
+      @for (offer of mostBooked(); track offer.id) {
+        <app-offer-card [offer]="offer" />
+      }
+    </div>
+  </section>
+}
+
 <section class="container last">
   <div class="page-head">
     <div>

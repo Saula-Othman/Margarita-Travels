@@ -1,8 +1,10 @@
 package tn.esprit.mrgarita.margeritacataloge.service;
 
+import tn.esprit.mrgarita.margeritacataloge.config.CurrentUser;
 import tn.esprit.mrgarita.margeritacataloge.dto.AvailabilityResponse;
 import tn.esprit.mrgarita.margeritacataloge.dto.OfferRequest;
 import tn.esprit.mrgarita.margeritacataloge.dto.OfferResponse;
+import tn.esprit.mrgarita.margeritacataloge.entity.OfferSort;
 import tn.esprit.mrgarita.margeritacataloge.entity.OfferType;
 
 import java.math.BigDecimal;
@@ -12,15 +14,15 @@ public interface OfferService {
 
     /** Every filter is optional. */
     List<OfferResponse> search(String q, OfferType type, Long destinationId,
-                               BigDecimal minPrice, BigDecimal maxPrice, Boolean available);
+                               BigDecimal minPrice, BigDecimal maxPrice, Boolean available, OfferSort sort);
 
     OfferResponse findById(Long id);
 
-    OfferResponse create(OfferRequest request);
+    OfferResponse create(OfferRequest request, CurrentUser user);
 
-    OfferResponse update(Long id, OfferRequest request);
+    OfferResponse update(Long id, OfferRequest request, CurrentUser user);
 
-    void delete(Long id);
+    void delete(Long id, CurrentUser user);
 
     /** Tells Booking if enough seats are left. */
     AvailabilityResponse checkAvailability(Long id, int seats);

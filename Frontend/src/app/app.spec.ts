@@ -54,6 +54,33 @@ describe('sign-in and access by role', () => {
     expect(auth.user()).toBeNull();
   });
 
+  it('renews the token before it ends, once for all the calls', () => {
+    signIn('CLIENT'); // this token has no end date, so it counts as ended
+    const received: (string | null)[] = [];
+    auth.accessToken().subscribe((t) => received.push(t));
+    auth.accessToken().subscribe((t) => received.push(t));
+    const renewed = token({
+      sub: 'id-1',
+      exp: Date.now() / 1000 + 300,
+      realm_access: { roles: ['CLIENT'] },
+    });
+    const call = http.expectOne(`${KEYCLOAK.url}/token`);
+    expect(call.request.body).toContain('grant_type=refresh_token');
+    call.flush({
+      access_token: renewed,
+      refresh_token: token({ exp: Date.now() / 1000 + 1800 }),
+    });
+    auth.accessToken().subscribe((t) => received.push(t));
+    expect(received).toEqual([renewed, renewed, renewed]);
+  });
+
+  it('signs out when Keycloak ended the session', () => {
+    signIn('CLIENT');
+    auth.accessToken().subscribe();
+    http.expectOne(`${KEYCLOAK.url}/token`).flush({}, { status: 400, statusText: 'Bad Request' });
+    expect(auth.user()).toBeNull();
+  });
+
   it('takes the strongest role of the account', () => {
     signIn('CLIENT', 'ADMIN');
     expect(auth.user()?.role).toBe('ADMIN');

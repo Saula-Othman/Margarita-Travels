@@ -56,23 +56,29 @@ This service checks the token itself. A service that calls it with Feign must fo
 
 ### Cataloge (port 8082, `cataloge_db`) - Othman Saula
 
-Entities: `Offer(id, title, type, price, availableSeats)`, `Destination(id, country, city)`. One destination has many offers.
+Entities: `Destination(id, country, city, userId)`, `Offer(id, title, type, price, availableSeats, userId, createdAt, destination, averageRating, reviewCount, bookingCount)`, `Transportation(id, mode, company, departureDestination, arrivalDestination, departureTime, arrivalTime, price, availableSeats, userId, createdAt)`. One destination has many offers. A trip links two destinations.
+
+`type` is `FLIGHT`, `HOTEL` or `TOUR`. `mode` is `PLANE`, `TRAIN`, `BUS` or `FERRY`. `userId` is the agent who created the line: it comes from the token, never from the body.
 
 | Method | URI | Description | Responses |
 |---|---|---|---|
-| GET | /offers | List and search offers | 200 |
-| GET | /offers/{id} | Offer details | 200, 404 |
-| POST | /offers | Create an offer (AGENT) | 201, 400, 401 |
-| PUT | /offers/{id} | Update an offer (AGENT) | 200, 400, 404 |
-| DELETE | /offers/{id} | Delete an offer (AGENT) | 204, 404 |
+| GET | /offers?q&type&destinationId&minPrice&maxPrice&available&sort | List and search offers (public). `sort`: `RATING` or `POPULAR` | 200, 400 |
+| GET | /offers/{id} | Offer details with its rating (public) | 200, 404 |
+| POST | /offers | Create an offer (AGENT, ADMIN) | 201, 400, 401, 403, 404 |
+| PUT | /offers/{id} | Update an offer (the agent who created it, ADMIN) | 200, 400, 401, 403, 404 |
+| DELETE | /offers/{id} | Delete an offer (the agent who created it, ADMIN) | 204, 401, 403, 404 |
 | GET | /offers/{id}/availability?seats=n | Enough seats? Returns `{id, available, availableSeats, price}` | 200, 404 |
-| PATCH | /offers/{id}/reserve | Take seats, body `{"seats": n}` (called by Booking) | 200, 400, 404, 409 |
-| PATCH | /offers/{id}/release | Give seats back, body `{"seats": n}` (called by Booking on cancel) | 200, 400, 404 |
+| PATCH | /offers/{id}/reserve | Take seats, body `{"seats": n}` (Booking only, closed on the gateway) | 200, 400, 404, 409 |
+| PATCH | /offers/{id}/release | Give seats back, body `{"seats": n}` (Booking only, closed on the gateway) | 200, 400, 404 |
+| GET / POST | /destinations | List (public), create (AGENT, ADMIN) | 200, 201, 400, 401, 403, 409 |
+| GET / PUT / DELETE | /destinations/{id} | One destination. 409 if it already exists or is still used | 200, 204, 400, 401, 403, 404, 409 |
+| GET / POST | /transportations?mode&departureId&arrivalId&departureAfter&minPrice&maxPrice&available | Search trips (public), create (AGENT, ADMIN) | 200, 201, 400, 401, 403, 404 |
+| GET / PUT / DELETE | /transportations/{id} | One trip. Same `availability`, `reserve` and `release` as the offers | 200, 204, 400, 401, 403, 404 |
 
-`/destinations` (CRUD) and `/transportations` (CRUD, same `availability`, `reserve` and `release` endpoints) are also exposed. Every entity carries a `userId` (String, Keycloak id).
-
-Called by: Booking (REST) to check availability.
-Event published: `offer.updated` on exchange `margarita.events` (topic, routing key `offer.updated`), JSON body `{eventId, action, offerId, title, type, price, availableSeats, destinationId, userId, occurredAt}`. `action` is `CREATED`, `UPDATED`, `DELETED` or `SEATS_CHANGED`. Sent after the database commit.
+Called by: Booking (REST, OpenFeign) to check, take and give back seats. If Cataloge is off, Booking answers 503.
+Calls: Reviews (REST, OpenFeign), `GET /offers/{id}/reviews/stats`. If Reviews is off, the last saved rating is shown.
+Listens to: `review.created` (updates the rating), `booking.completed` (counts the finished trips).
+Event published: `offer.updated` on exchange `margarita.events` (topic, routing key `offer.updated`), JSON body `{eventId, action, offerId, title, type, price, availableSeats, destinationId, userId, occurredAt}`. `action` is `CREATED`, `UPDATED`, `DELETED` or `SEATS_CHANGED`. Sent after the database commit. Reviews listens to it.
 
 ### Booking (port 8083, `booking_db`) - Aziz Ben Rebai
 
@@ -145,6 +151,7 @@ Event published: `points.added`.
 | From | To | Type | Purpose |
 |---|---|---|---|
 | Booking | Cataloge | Synchronous (REST / OpenFeign) | Check availability before booking |
+| Cataloge | Reviews | Synchronous (REST / OpenFeign) | Get the rating of an offer |
 | Payment | Booking | Synchronous (REST / OpenFeign) | Get amount and status |
 | Reclamation | Booking | Synchronous (REST / OpenFeign) | Check the booking exists |
 | Booking | Reviews | Asynchronous (RabbitMQ) | `booking.completed` unlocks reviews |

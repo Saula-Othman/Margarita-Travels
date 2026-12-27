@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, map, throwError } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, throwError } from 'rxjs';
 import { KEYCLOAK } from './keycloak.config';
 
 export type Role = 'CLIENT' | 'AGENT' | 'ADMIN';
@@ -45,6 +45,7 @@ function decode(token: string): Record<string, any> {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private tokens: Tokens | null = null;
+  private refreshing: Observable<string | null> | null = null;
   private readonly current = signal<SessionUser | null>(null);
 
   readonly user = this.current.asReadonly();
@@ -92,6 +93,43 @@ export class AuthService {
   /** ID of the signed-in user. Use it only on pages protected by requireRole(). */
   userId(): string {
     return this.current()?.userId ?? '';
+  }
+
+  /** Token for the gateway, renewed when it is about to end. null for a visitor. */
+  accessToken(): Observable<string | null> {
+    if (!this.tokens) {
+      return of(null);
+    }
+    if (decode(this.tokens.access_token)['exp'] * 1000 > Date.now() + 10_000) {
+      return of(this.tokens.access_token);
+    }
+    // several calls at the same time share one renewal
+    this.refreshing ??= this.renew(this.tokens.refresh_token).pipe(
+      finalize(() => (this.refreshing = null)),
+      shareReplay(1),
+    );
+    return this.refreshing;
+  }
+
+  private renew(refreshToken: string): Observable<string | null> {
+    const body = new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: KEYCLOAK.clientId,
+      refresh_token: refreshToken,
+    });
+    return this.http.post<Tokens>(`${KEYCLOAK.url}/token`, body.toString(), FORM).pipe(
+      map((tokens) => {
+        this.open(tokens);
+        return tokens.access_token;
+      }),
+      catchError(() => {
+        // Keycloak ended the session
+        this.tokens = null;
+        this.current.set(null);
+        this.store();
+        return of(null);
+      }),
+    );
   }
 
   private open(tokens: Tokens): SessionUser {

@@ -13,7 +13,7 @@ npm install
 npm start
 ```
 
-Open http://localhost:4200. Only Keycloak is needed: the pages still work with sample data, not with the microservices.
+Open http://localhost:4200. Keycloak is needed to sign in. The Cataloge pages call the gateway (port 8080), and show sample data when it is off. The other pages still use sample data.
 
 | Username | Password | Opens |
 |---|---|---|
@@ -58,7 +58,7 @@ booking/
 Shared by everyone (tell the team before you change it):
 
 ```
-src/app/core/       sign-in, protection by role, sample data
+src/app/core/       sign-in, protection by role, calls to the gateway (`api/`), sample data
 src/app/layouts/    header, footer, back office menu
 src/app/shared/ui/  popup, message, badge, stars, pagination, icons, pictures
 src/styles/         colors, fonts, buttons, forms, tables, movement
@@ -120,16 +120,16 @@ get(id: number): Observable<Offer> {
 
 // after
 get(id: number): Observable<Offer> {
-  return this.http.get<Offer>(`http://localhost:8080/cataloge/offers/${id}`);
+  return this.http
+    .get<Offer>(`${API_URL}/cataloge/offers/${id}`)
+    .pipe(catchError((e) => throwError(() => toApiError(e))));
 }
 ```
 
-The pages do not change, except for error messages: `HttpClient` puts our JSON error in `error.error`, so the text is `error.error.message`.
+Everything for this is in `core/api/api.ts`: `API_URL`, `toParams()` for the filters, and `toApiError()` for the messages. The Keycloak token is added to every call and renewed before it ends, so there is nothing to do for it. **Example to copy:** `features/cataloge`.
 
 For the team, before that:
 
-- **Gateway:** allow the calls from `http://localhost:4200` (CORS), and make `GET` public for destinations and transportations.
-- **Token:** send the Keycloak token with every call (HTTP interceptor), and renew it before it ends (5 minutes).
 - **Security:** hiding a page is not a protection. Each service must check the role and the owner. For example, a client must not open the invoice of someone else.
 
 ## Missing in the API contract

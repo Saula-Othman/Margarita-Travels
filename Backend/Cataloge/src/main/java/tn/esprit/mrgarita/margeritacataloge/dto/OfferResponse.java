@@ -13,5 +13,8 @@ public record OfferResponse(
         int availableSeats,
         String userId,
         Instant createdAt,
-        DestinationResponse destination) {
+        DestinationResponse destination,
+        Double averageRating,
+        int reviewCount,
+        int bookingCount) {
 }

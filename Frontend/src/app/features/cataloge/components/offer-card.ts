@@ -4,11 +4,12 @@ import { TndPipe } from '../../../shared/pipes/tnd.pipe';
 import { Icon } from '../../../shared/ui/icon';
 import { Scene } from '../../../shared/ui/scene';
 import { OFFER_TYPES, Offer, placeOf } from '../cataloge.models';
+import { OfferRating } from './offer-rating';
 import { SeatsLeft } from './seats-left';
 
 @Component({
   selector: 'app-offer-card',
-  imports: [RouterLink, Icon, Scene, SeatsLeft, TndPipe],
+  imports: [RouterLink, Icon, OfferRating, Scene, SeatsLeft, TndPipe],
   template: `
     <article>
       <div class="art" [style.view-transition-name]="'offer-art-' + offer().id">
@@ -26,6 +27,7 @@ import { SeatsLeft } from './seats-left';
         <p class="muted with-icon">
           <app-icon [name]="type().icon" [size]="18" />{{ type().label }} {{ place() }}
         </p>
+        <app-offer-rating [offer]="offer()" />
         <div class="foot">
           <span class="price">{{ offer().price | tnd }}</span>
           <app-seats-left [seats]="offer().availableSeats" />
