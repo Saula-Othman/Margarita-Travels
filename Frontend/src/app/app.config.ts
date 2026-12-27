@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import {
   ActivatedRouteSnapshot,
@@ -8,6 +8,7 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { routes } from './app.routes';
+import { authInterceptor } from './core/api/api';
 
 /** Address of a page without its filters. */
 function pageOf(route: ActivatedRouteSnapshot): string {
@@ -18,7 +19,7 @@ function pageOf(route: ActivatedRouteSnapshot): string {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([authInterceptor])),
     provideRouter(
       routes,
       // /offers/:id arrives in the page as input id()

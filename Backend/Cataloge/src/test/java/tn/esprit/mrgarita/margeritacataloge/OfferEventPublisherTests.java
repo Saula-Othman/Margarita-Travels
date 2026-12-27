@@ -25,7 +25,7 @@ class OfferEventPublisherTests {
 
     private OfferResponse offer() {
         return new OfferResponse(7L, "Paris weekend", OfferType.HOTEL, new BigDecimal("350.00"), 4, "agent-1",
-                Instant.now(), new DestinationResponse(3L, "France", "Paris", "agent-1"));
+                Instant.now(), new DestinationResponse(3L, "France", "Paris", "agent-1"), null, 0, 0);
     }
 
     @Test

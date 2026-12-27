@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.margeritacataloge.service;
 
+import tn.esprit.mrgarita.margeritacataloge.config.CurrentUser;
 import tn.esprit.mrgarita.margeritacataloge.config.BadRequestException;
 import tn.esprit.mrgarita.margeritacataloge.config.ConflictException;
 import tn.esprit.mrgarita.margeritacataloge.config.ResourceNotFoundException;
@@ -8,13 +9,13 @@ import tn.esprit.mrgarita.margeritacataloge.dto.OfferRequest;
 import tn.esprit.mrgarita.margeritacataloge.dto.OfferResponse;
 import tn.esprit.mrgarita.margeritacataloge.entity.Destination;
 import tn.esprit.mrgarita.margeritacataloge.entity.Offer;
+import tn.esprit.mrgarita.margeritacataloge.entity.OfferSort;
 import tn.esprit.mrgarita.margeritacataloge.entity.OfferType;
 import tn.esprit.mrgarita.margeritacataloge.messaging.OfferEventPublisher;
 import tn.esprit.mrgarita.margeritacataloge.repository.DestinationRepository;
 import tn.esprit.mrgarita.margeritacataloge.repository.OfferRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,7 +35,7 @@ public class OfferServiceImpl implements OfferService {
     @Override
     @Transactional(readOnly = true)
     public List<OfferResponse> search(String q, OfferType type, Long destinationId,
-                                      BigDecimal minPrice, BigDecimal maxPrice, Boolean available) {
+                                      BigDecimal minPrice, BigDecimal maxPrice, Boolean available, OfferSort sort) {
         Specification<Offer> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (q != null && !q.isBlank()) {
@@ -57,7 +58,7 @@ public class OfferServiceImpl implements OfferService {
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
-        return offerRepository.findAll(spec, Sort.by("id")).stream().map(OfferServiceImpl::toResponse).toList();
+        return offerRepository.findAll(spec, OfferSort.of(sort)).stream().map(OfferServiceImpl::toResponse).toList();
     }
 
     @Override
@@ -68,14 +69,14 @@ public class OfferServiceImpl implements OfferService {
 
     @Override
     @Transactional
-    public OfferResponse create(OfferRequest request) {
+    public OfferResponse create(OfferRequest request, CurrentUser user) {
         Destination destination = findDestination(request.destinationId());
         Offer offer = Offer.builder()
                 .title(request.title())
                 .type(request.type())
                 .price(request.price())
                 .availableSeats(request.availableSeats())
-                .userId(request.userId())
+                .userId(user.userId())
                 .destination(destination)
                 .build();
         OfferResponse response = toResponse(offerRepository.save(offer));
@@ -85,8 +86,9 @@ public class OfferServiceImpl implements OfferService {
 
     @Override
     @Transactional
-    public OfferResponse update(Long id, OfferRequest request) {
+    public OfferResponse update(Long id, OfferRequest request, CurrentUser user) {
         Offer offer = getEntity(id);
+        user.checkOwner(offer.getUserId());
         offer.setTitle(request.title());
         offer.setType(request.type());
         offer.setPrice(request.price());
@@ -99,8 +101,9 @@ public class OfferServiceImpl implements OfferService {
 
     @Override
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, CurrentUser user) {
         Offer offer = getEntity(id);
+        user.checkOwner(offer.getUserId());
         OfferResponse response = toResponse(offer);
         offerRepository.delete(offer);
         eventPublisher.publish(OfferEventPublisher.DELETED, response);
@@ -112,7 +115,8 @@ public class OfferServiceImpl implements OfferService {
 
     private static OfferResponse toResponse(Offer o) {
         return new OfferResponse(o.getId(), o.getTitle(), o.getType(), o.getPrice(), o.getAvailableSeats(),
-                o.getUserId(), o.getCreatedAt(), DestinationServiceImpl.toResponse(o.getDestination()));
+                o.getUserId(), o.getCreatedAt(), DestinationServiceImpl.toResponse(o.getDestination()),
+                o.getAverageRating(), o.getReviewCount(), o.getBookingCount());
     }
 
     @Override

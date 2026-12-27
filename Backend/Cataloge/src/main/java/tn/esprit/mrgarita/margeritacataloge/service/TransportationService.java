@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.margeritacataloge.service;
 
+import tn.esprit.mrgarita.margeritacataloge.config.CurrentUser;
 import tn.esprit.mrgarita.margeritacataloge.dto.AvailabilityResponse;
 import tn.esprit.mrgarita.margeritacataloge.dto.TransportationRequest;
 import tn.esprit.mrgarita.margeritacataloge.dto.TransportationResponse;
@@ -18,11 +19,11 @@ public interface TransportationService {
 
     TransportationResponse findById(Long id);
 
-    TransportationResponse create(TransportationRequest request);
+    TransportationResponse create(TransportationRequest request, CurrentUser user);
 
-    TransportationResponse update(Long id, TransportationRequest request);
+    TransportationResponse update(Long id, TransportationRequest request, CurrentUser user);
 
-    void delete(Long id);
+    void delete(Long id, CurrentUser user);
 
     /** Tells Booking if enough seats are left. */
     AvailabilityResponse checkAvailability(Long id, int seats);

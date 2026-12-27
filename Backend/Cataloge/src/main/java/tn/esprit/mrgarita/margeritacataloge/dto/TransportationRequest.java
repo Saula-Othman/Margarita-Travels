@@ -14,6 +14,5 @@ public record TransportationRequest(
         @NotNull Instant departureTime,
         @NotNull Instant arrivalTime,
         @NotNull @DecimalMin(value = "0.0", inclusive = false) BigDecimal price,
-        @Min(0) int availableSeats,
-        @NotBlank String userId) {
+        @Min(0) int availableSeats) {
 }

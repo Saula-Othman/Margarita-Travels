@@ -124,8 +124,9 @@ All the addresses, answers and events are in [Documentation/API-Contracts.md](Do
 
 | Through the gateway | Who |
 |---|---|
-| `GET /cataloge/offers/**`, `GET /reviews/offers/**` | Everyone |
+| `GET` on `/cataloge/offers`, `/destinations`, `/transportations`, and `GET /reviews/offers/**` | Everyone |
 | `POST`, `PUT`, `DELETE /cataloge/**` | AGENT, ADMIN |
+| `PATCH /cataloge/**` (seats) | Nobody: only Booking, from service to service |
 | `/user/users/me` | Any signed-in user |
 | `GET /user/users/{userId}` | AGENT, ADMIN |
 | `GET /user/users`, `POST /loyalty-promotions/promos` | ADMIN |
@@ -260,7 +261,8 @@ One Angular app for the whole team, with two parts:
 
 - Each module has its own folder in `Frontend/src/app/features`.
 - http://localhost:4200/ui-kit shows the shared parts: buttons, forms, popups, icons, colors.
-- **Today, only the sign-in is real (Keycloak).** The pages use sample data, and a refresh resets it.
+- **Real today:** the sign-in (Keycloak) and the Cataloge pages. The other pages use sample data, and a refresh resets it.
+- If the backend is off, the Cataloge pages show sample data too, with a message.
 
 The guide for the team is in [Frontend/README.md](Frontend/README.md): where to work, design rules, and how to connect a page to its API.
 
@@ -301,10 +303,10 @@ On 22 December 2026:
 | Part | State |
 |---|---|
 | Docker, Eureka, Config Server, Gateway, Keycloak | Done |
-| Cataloge, User | Written and tested, on the branch `Catalog` |
+| Cataloge, User | Done and tested |
 | Booking | On the branch `feature/booking` |
 | Loyalty & Promotions | On the branch `feature/loyalty-promotions-scaffold` |
 | Payment, Reviews, Reclamation | Project created, code to write |
-| Frontend | All the pages, with sample data and a real sign-in |
+| Frontend | All the pages, with a real sign-in. The Cataloge pages use the real service, the others use sample data |
 
 **Next:** merge the branches into `main`, connect the frontend to the gateway, and test one complete trip: offer, booking, payment, points, review.

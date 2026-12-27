@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.margeritacataloge.controller;
 
+import tn.esprit.mrgarita.margeritacataloge.config.CurrentUser;
 import tn.esprit.mrgarita.margeritacataloge.dto.AvailabilityResponse;
 import tn.esprit.mrgarita.margeritacataloge.dto.SeatsRequest;
 import tn.esprit.mrgarita.margeritacataloge.dto.TransportationRequest;
@@ -9,6 +10,7 @@ import tn.esprit.mrgarita.margeritacataloge.service.TransportationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -41,19 +43,20 @@ public class TransportationController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public TransportationResponse create(@Valid @RequestBody TransportationRequest request) {
-        return transportationService.create(request);
+    public TransportationResponse create(@Valid @RequestBody TransportationRequest request, Authentication user) {
+        return transportationService.create(request, CurrentUser.from(user));
     }
 
     @PutMapping("/{id}")
-    public TransportationResponse update(@PathVariable Long id, @Valid @RequestBody TransportationRequest request) {
-        return transportationService.update(id, request);
+    public TransportationResponse update(@PathVariable Long id, @Valid @RequestBody TransportationRequest request,
+                                         Authentication user) {
+        return transportationService.update(id, request, CurrentUser.from(user));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        transportationService.delete(id);
+    public void delete(@PathVariable Long id, Authentication user) {
+        transportationService.delete(id, CurrentUser.from(user));
     }
 
     @GetMapping("/{id}/availability")

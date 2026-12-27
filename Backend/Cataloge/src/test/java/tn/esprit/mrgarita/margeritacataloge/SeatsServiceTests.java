@@ -2,6 +2,7 @@ package tn.esprit.mrgarita.margeritacataloge;
 
 import tn.esprit.mrgarita.margeritacataloge.config.BadRequestException;
 import tn.esprit.mrgarita.margeritacataloge.config.ConflictException;
+import tn.esprit.mrgarita.margeritacataloge.config.CurrentUser;
 import tn.esprit.mrgarita.margeritacataloge.dto.AvailabilityResponse;
 import tn.esprit.mrgarita.margeritacataloge.dto.DestinationRequest;
 import tn.esprit.mrgarita.margeritacataloge.dto.DestinationResponse;
@@ -21,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 class SeatsServiceTests {
 
+    private static final CurrentUser AGENT = new CurrentUser("agent-1", false);
+
     @Autowired
     DestinationService destinationService;
 
@@ -29,9 +32,9 @@ class SeatsServiceTests {
 
     @Test
     void reserveAndReleaseSeats() {
-        DestinationResponse d = destinationService.create(new DestinationRequest("Greece", "Athens", "agent-1"));
+        DestinationResponse d = destinationService.create(new DestinationRequest("Greece", "Athens"), AGENT);
         OfferResponse offer = offerService.create(new OfferRequest(
-                "Athens tour", OfferType.TOUR, new BigDecimal("120.00"), 5, d.id(), "agent-1"));
+                "Athens tour", OfferType.TOUR, new BigDecimal("120.00"), 5, d.id()), AGENT);
 
         AvailabilityResponse ok = offerService.checkAvailability(offer.id(), 5);
         assertTrue(ok.available());

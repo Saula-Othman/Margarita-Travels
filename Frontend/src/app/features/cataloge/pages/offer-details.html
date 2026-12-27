@@ -18,6 +18,7 @@
               {{ offer.destination.country }}
             }
           </p>
+          <app-offer-rating [offer]="offer" />
         </div>
 
         @if (transports().length) {

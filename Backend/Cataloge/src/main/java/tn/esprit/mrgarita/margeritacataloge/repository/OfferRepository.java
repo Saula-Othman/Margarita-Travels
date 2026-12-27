@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface OfferRepository extends JpaRepository<Offer, Long>, JpaSpecificationExecutor<Offer> {
 
@@ -19,4 +20,15 @@ public interface OfferRepository extends JpaRepository<Offer, Long>, JpaSpecific
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update Offer e set e.availableSeats = e.availableSeats + :seats where e.id = :id")
     int releaseSeats(@Param("id") Long id, @Param("seats") int seats);
+
+    /** Changes only the rating, so it never overwrites the seats taken at the same moment. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Offer e set e.averageRating = :average, e.reviewCount = :count "
+            + "where e.id = :id and (e.reviewCount <> :count or e.averageRating <> :average)")
+    int saveRating(@Param("id") Long id, @Param("average") Double average, @Param("count") int count);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Offer e set e.bookingCount = e.bookingCount + 1 where e.id = :id")
+    int addBooking(@Param("id") Long id);
 }

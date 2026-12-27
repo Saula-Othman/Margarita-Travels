@@ -25,7 +25,15 @@ import { OfferCard } from '../components/offer-card';
 import { DestinationService } from '../destination.service';
 import { OfferService } from '../offer.service';
 
-type Sort = 'recent' | 'cheap' | 'expensive';
+type Sort = 'recent' | 'rated' | 'popular' | 'cheap' | 'expensive';
+
+const ORDER: Record<Sort, (a: Offer, b: Offer) => number> = {
+  recent: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  rated: (a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0) || b.reviewCount - a.reviewCount,
+  popular: (a, b) => b.bookingCount - a.bookingCount,
+  cheap: (a, b) => a.price - b.price,
+  expensive: (a, b) => b.price - a.price,
+};
 
 /** The filters live in the address bar, so a search can be shared or found again with the back button. */
 @Component({
@@ -67,17 +75,7 @@ export class OfferList {
   protected readonly sort = signal<Sort>('recent');
   protected readonly offers = computed(() => {
     const offers = this.results();
-    if (!offers) {
-      return undefined;
-    }
-    const sort = this.sort();
-    return [...offers].sort((a, b) =>
-      sort === 'cheap'
-        ? a.price - b.price
-        : sort === 'expensive'
-          ? b.price - a.price
-          : b.createdAt.localeCompare(a.createdAt),
-    );
+    return offers && [...offers].sort(ORDER[this.sort()]);
   });
   /** Goes back to page 1 when the results change. */
   protected readonly page = linkedSignal({ source: this.offers, computation: () => 1 });

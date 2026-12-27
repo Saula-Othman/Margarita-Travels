@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.margeritacataloge.service;
 
+import tn.esprit.mrgarita.margeritacataloge.config.CurrentUser;
 import tn.esprit.mrgarita.margeritacataloge.config.BadRequestException;
 import tn.esprit.mrgarita.margeritacataloge.config.ConflictException;
 import tn.esprit.mrgarita.margeritacataloge.config.ResourceNotFoundException;
@@ -72,7 +73,7 @@ public class TransportationServiceImpl implements TransportationService {
 
     @Override
     @Transactional
-    public TransportationResponse create(TransportationRequest request) {
+    public TransportationResponse create(TransportationRequest request, CurrentUser user) {
         checkRoute(request);
         Transportation transportation = Transportation.builder()
                 .mode(request.mode())
@@ -83,16 +84,17 @@ public class TransportationServiceImpl implements TransportationService {
                 .arrivalTime(request.arrivalTime())
                 .price(request.price())
                 .availableSeats(request.availableSeats())
-                .userId(request.userId())
+                .userId(user.userId())
                 .build();
         return toResponse(transportationRepository.save(transportation));
     }
 
     @Override
     @Transactional
-    public TransportationResponse update(Long id, TransportationRequest request) {
+    public TransportationResponse update(Long id, TransportationRequest request, CurrentUser user) {
         checkRoute(request);
         Transportation t = getEntity(id);
+        user.checkOwner(t.getUserId());
         Destination departure = findDestination(request.departureDestinationId());
         Destination arrival = findDestination(request.arrivalDestinationId());
         t.setMode(request.mode());
@@ -108,8 +110,10 @@ public class TransportationServiceImpl implements TransportationService {
 
     @Override
     @Transactional
-    public void delete(Long id) {
-        transportationRepository.delete(getEntity(id));
+    public void delete(Long id, CurrentUser user) {
+        Transportation transportation = getEntity(id);
+        user.checkOwner(transportation.getUserId());
+        transportationRepository.delete(transportation);
     }
 
     private void checkRoute(TransportationRequest request) {

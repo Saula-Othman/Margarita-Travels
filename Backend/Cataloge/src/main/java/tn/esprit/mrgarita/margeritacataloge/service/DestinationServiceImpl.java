@@ -1,5 +1,6 @@
 package tn.esprit.mrgarita.margeritacataloge.service;
 
+import tn.esprit.mrgarita.margeritacataloge.config.CurrentUser;
 import tn.esprit.mrgarita.margeritacataloge.config.ConflictException;
 import tn.esprit.mrgarita.margeritacataloge.config.ResourceNotFoundException;
 import tn.esprit.mrgarita.margeritacataloge.dto.DestinationRequest;
@@ -36,22 +37,23 @@ public class DestinationServiceImpl implements DestinationService {
 
     @Override
     @Transactional
-    public DestinationResponse create(DestinationRequest request) {
+    public DestinationResponse create(DestinationRequest request, CurrentUser user) {
         if (destinationRepository.existsByCountryIgnoreCaseAndCityIgnoreCase(request.country(), request.city())) {
             throw new ConflictException("Destination " + request.city() + ", " + request.country() + " already exists");
         }
         Destination destination = Destination.builder()
                 .country(request.country())
                 .city(request.city())
-                .userId(request.userId())
+                .userId(user.userId())
                 .build();
         return toResponse(destinationRepository.save(destination));
     }
 
     @Override
     @Transactional
-    public DestinationResponse update(Long id, DestinationRequest request) {
+    public DestinationResponse update(Long id, DestinationRequest request, CurrentUser user) {
         Destination destination = getEntity(id);
+        user.checkOwner(destination.getUserId());
         if (destinationRepository.existsByCountryIgnoreCaseAndCityIgnoreCaseAndIdNot(
                 request.country(), request.city(), id)) {
             throw new ConflictException("Destination " + request.city() + ", " + request.country() + " already exists");
@@ -63,8 +65,9 @@ public class DestinationServiceImpl implements DestinationService {
 
     @Override
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, CurrentUser user) {
         Destination destination = getEntity(id);
+        user.checkOwner(destination.getUserId());
         if (offerRepository.existsByDestinationId(id)
                 || transportationRepository.existsByDepartureDestinationIdOrArrivalDestinationId(id, id)) {
             throw new ConflictException("Destination " + id + " is still used by offers or transportations");

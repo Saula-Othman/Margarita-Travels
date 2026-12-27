@@ -63,6 +63,29 @@ class SecurityConfigTests {
     }
 
     @Test
+    void theCatalogIsPublicAndNobodyChangesSeatsThroughTheGateway() {
+        check(HttpMethod.GET, "/cataloge/destinations", null, ALLOWED);
+        check(HttpMethod.GET, "/cataloge/transportations/3", null, ALLOWED);
+        check(HttpMethod.PATCH, "/cataloge/offers/1/reserve", null, 401);
+        for (String role : List.of("CLIENT", "AGENT", "ADMIN")) {
+            check(HttpMethod.PATCH, "/cataloge/offers/1/reserve", role, 403);
+            check(HttpMethod.PATCH, "/cataloge/transportations/1/release", role, 403);
+        }
+    }
+
+    @Test
+    void onlyTheFrontendCanCallFromABrowser() {
+        client.options().uri("http://localhost:8080/cataloge/offers").header("Origin", "http://localhost:4200")
+                .header("Access-Control-Request-Method", "PUT")
+                .header("Access-Control-Request-Headers", "authorization,content-type")
+                .exchange().expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:4200");
+        client.options().uri("http://localhost:8080/cataloge/offers").header("Origin", "http://other.example")
+                .header("Access-Control-Request-Method", "PUT")
+                .exchange().expectStatus().isForbidden();
+    }
+
+    @Test
     void userRules() {
         check(HttpMethod.GET, "/user/users/me", null, 401);
         check(HttpMethod.GET, "/user/users/me", "CLIENT", ALLOWED);

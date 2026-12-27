@@ -40,7 +40,8 @@ export class TransportationSearch {
     mode: this.mode(),
     departureId: this.departureId() ? numberAttribute(this.departureId()) : undefined,
     arrivalId: this.arrivalId() ? numberAttribute(this.arrivalId()) : undefined,
-    departureAfter: this.date() ? new Date(`${this.date()}T00:00`).toISOString() : undefined,
+    // never a trip that has already left
+    departureAfter: (this.date() ? new Date(`${this.date()}T00:00`) : new Date()).toISOString(),
     available: this.onlyAvailable(),
   }));
   protected readonly trips = toSignal(
