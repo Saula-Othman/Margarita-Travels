@@ -156,16 +156,21 @@ Event published: `review.created`.
 
 ### Reclamation (port 8086, `reclamation_db`) - Bilel Nagati
 
-Entities: `Ticket(id, userId, bookingId, subject, status)`, `Message(id, sender, content)`. One ticket has many messages.
+Entities: `Reclamation(id, clientId, bookingId, sujet, description, categorie, priorite, statut, dates)`, `Reponse(id, auteurId, message, dateReponse)`. One claim has many answers. `bookingId` is the UUID of Booking and can be empty.
+
+`/tickets` shows the claims in the team format: `Ticket(id, userId, bookingId, subject, status, messages)`, `Message(id, sender, content)`. `status` is `OPEN`, `IN_PROGRESS`, `CLOSED` or `REJECTED`. `sender` is `CLIENT` or `AGENCY`. The first message is the description of the client.
 
 | Method | URI | Description | Responses |
 |---|---|---|---|
-| POST | /tickets | Open a ticket | 201, 400 |
-| GET | /tickets/{id} | Ticket with messages | 200, 404 |
-| POST | /tickets/{id}/messages | Add a message | 201, 404 |
-| PATCH | /tickets/{id}/status | Change status (close) | 200, 404 |
+| GET | /tickets?page&size | A client gets their own tickets, AGENT and ADMIN get all | 200, 401 |
+| POST | /tickets | Open a ticket, body `{subject, content, bookingId, category}` (CLIENT) | 201, 400, 403, 404, 503 |
+| GET | /tickets/{id} | Ticket with messages (owner, AGENT, ADMIN) | 200, 403, 404 |
+| POST | /tickets/{id}/messages | Add a message, body `{content}` (owner, AGENT, ADMIN) | 201, 400, 403, 404, 409 |
+| PATCH | /tickets/{id}/status | Change status, body `{status}` (AGENT, ADMIN) | 200, 400, 403, 404, 409 |
 
-Calls: Booking (REST, check that the booking exists).
+The same claims with filters, priority and statistics are under `/api/reclamations`: see `Backend/Reclamation/README.md`.
+
+Calls: Booking (REST, OpenFeign) to check that the booking exists and belongs to the client. If Booking is off: 503, nothing is saved.
 Events published: `ticket.opened`, `ticket.closed`.
 
 ### Loyalty-Promotions (port 8087, `loyalty_db`) - Mohamed Salah Boughzela
