@@ -139,7 +139,7 @@ Entities: `LoyaltyAccount(userId, points)`, `PromoCode(code, discountPct, expire
 | POST | /promos | Create a promo code (ADMIN) | 201, 400, 401, 403, 409 |
 | POST | /promos/validate | Check a code | 200, 404, 410 |
 
-Listens to: `payment.done` (adds points), `booking.cancelled` (takes back the points, in proportion to the refund).
+Listens to: `payment.done` (adds points), `booking.cancelled` and `payment.refunded` (take back the points, in proportion to the refund).
 Event published: `points.added`.
 
 ## 3. Interactions

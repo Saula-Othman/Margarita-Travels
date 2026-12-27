@@ -8,7 +8,11 @@ import tn.esprit.mrgarita.loyaltypromotions.dto.BookingCancelledData;
 import tn.esprit.mrgarita.loyaltypromotions.dto.EventEnvelope;
 import tn.esprit.mrgarita.loyaltypromotions.service.LoyaltyService;
 
-/** Listens to booking.cancelled (published by Booking) and takes back the points. */
+/**
+ * Takes back the points after booking.cancelled (published by Booking) or
+ * payment.refunded (published by Payment). A cancellation can send both: only
+ * the first one removes points.
+ */
 @Component
 @RequiredArgsConstructor
 public class BookingCancelledListener {

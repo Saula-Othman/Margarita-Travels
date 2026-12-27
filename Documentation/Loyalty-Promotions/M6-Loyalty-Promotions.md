@@ -130,6 +130,7 @@ Exchange topic `margarita.events`, clé de routage = nom de l'événement, forma
 |---|---|---|---|
 | `payment.done` | **Reçu** (publié par Payment) | `loyalty.payment-done` | `paymentId, bookingId, userId, amount` |
 | `booking.cancelled` | **Reçu** (publié par Booking) | `loyalty.booking-cancelled` | `bookingId, userId, refundPercent` |
+| `payment.refunded` | **Reçu** (publié par Payment) | `loyalty.booking-cancelled` | `bookingId, userId, refundPercent` |
 | `points.added` | **Publié** | – (aucun consommateur pour l'instant) | `userId, points` |
 
 ## 5. Interactions avec les autres services
@@ -182,8 +183,8 @@ Loyalty **n'appelle aucun autre service** : il n'a donc aucune dépendance synch
 3. ~~Droits d'accès au solde~~ **Résolu** : `GET /loyalty/me` lit l'utilisateur dans le JWT, et `GET /loyalty/{userId}` est réservé au propriétaire ou à un ADMIN (403 sinon).
 4. **Consommateur de `points.added`** : aucun pour l'instant.
 5. **Règle de la Gateway** (fichier de l'équipe, non modifié) : ajouter `GET /loyalty-promotions/promos` réservé à ADMIN. Aujourd'hui le service protège déjà cette route, mais la règle doit aussi exister sur la Gateway.
-6. **Code promo au paiement** : le frontend envoie `promoCode` dans `POST /payments`, mais le service Payment ne l'implémente pas encore. Payment doit appeler Loyalty en synchrone (`POST /promos/validate`, route ouverte aux appels entre services) puis appliquer `discountPct` ; réponse 404 ou 410 → refuser le code.
-7. ~~Annulation et remboursement~~ **Résolu** : les points de chaque réservation sont mémorisés dans `booking_points`. Loyalty écoute `booking.cancelled` et retire les points au prorata de `refundPercent` (25 points remboursés à 50 % : 12 points retirés). `payment.refunded` n'est pas utilisé, car il ne contient pas le pourcentage.
+6. ~~Code promo au paiement~~ **Résolu** : Payment appelle `POST /promos/validate` avec OpenFeign au premier versement, puis applique `discountPct`.
+7. ~~Annulation et remboursement~~ **Résolu** : les points de chaque réservation sont mémorisés dans `booking_points`. Loyalty écoute `booking.cancelled` et retire les points au prorata de `refundPercent` (25 points remboursés à 50 % : 12 points retirés). Un remboursement fait par un agent dans Payment arrive avec `payment.refunded` : même file, même traitement, et les points ne sont retirés qu'une fois.
 
 ### Intégration avec les API des coéquipiers (vérifiée dans leur code)
 

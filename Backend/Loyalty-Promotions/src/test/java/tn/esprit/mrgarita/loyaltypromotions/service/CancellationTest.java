@@ -80,6 +80,17 @@ class CancellationTest {
     }
 
     @Test
+    void refundFromPaymentRemovesThePointsOnce() {
+        pay(booking, "100");
+        pay(UUID.randomUUID().toString(), "100");
+        EventEnvelope<BookingCancelledData> refunded = new EventEnvelope<>(UUID.randomUUID().toString(),
+                "payment.refunded", Instant.now(), new BookingCancelledData(booking, user, 100));
+        assertThat(service.handleBookingCancelled(refunded)).isEqualTo(10);
+        assertThat(service.handleBookingCancelled(cancelled(user, 100))).isZero();
+        assertThat(balance()).isEqualTo(10);
+    }
+
+    @Test
     void cancellationBeforeThePaymentMessageStillCounts() {
         assertThat(service.handleBookingCancelled(cancelled(user, 80))).isZero();
         assertThat(pay(booking, "100")).isEqualTo(2);

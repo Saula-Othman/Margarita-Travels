@@ -20,6 +20,7 @@ public class RabbitConfig {
     public static final String EXCHANGE = "margarita.events";
     public static final String PAYMENT_DONE = "payment.done";
     public static final String BOOKING_CANCELLED = "booking.cancelled";
+    public static final String PAYMENT_REFUNDED = "payment.refunded";
     public static final String POINTS_ADDED = "points.added";
     public static final String PAYMENT_DONE_QUEUE = "loyalty.payment-done";
     public static final String BOOKING_CANCELLED_QUEUE = "loyalty.booking-cancelled";
@@ -47,6 +48,12 @@ public class RabbitConfig {
     @Bean
     public Binding bookingCancelledBinding(Queue bookingCancelledQueue, TopicExchange eventsExchange) {
         return BindingBuilder.bind(bookingCancelledQueue).to(eventsExchange).with(BOOKING_CANCELLED);
+    }
+
+    /** Refund made by an agent in Payment: same queue, because the data and the work are the same. */
+    @Bean
+    public Binding paymentRefundedBinding(Queue bookingCancelledQueue, TopicExchange eventsExchange) {
+        return BindingBuilder.bind(bookingCancelledQueue).to(eventsExchange).with(PAYMENT_REFUNDED);
     }
 
     /** Messages are sent and read as JSON. Used by RabbitTemplate and the listeners. */
