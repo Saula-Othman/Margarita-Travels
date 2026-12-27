@@ -37,7 +37,7 @@ class BookingRefundTest {
 
     @BeforeEach
     void setUp() {
-        service = new BookingService(repository, mock(CancellationPolicyService.class), catalogue, publisher);
+        service = new BookingServiceImpl(repository, mock(CancellationPolicyService.class), catalogue, publisher);
         when(repository.saveAndFlush(any(Booking.class))).thenAnswer(call -> call.getArgument(0));
     }
 
@@ -107,6 +107,48 @@ class BookingRefundTest {
 
         assertThrows(InvalidBookingStatusException.class, () -> service.cancel("b1"));
         verify(publisher, never()).publishCancelled(any(), anyInt());
+    }
+
+    @Test
+    void paymentReceivedAfterTheCancellationIsRefundedInFull() {
+        Booking booking = booking(BookingStatus.CANCELLED, 60);
+
+        service.confirmPaid("b1");
+
+        assertEquals(BookingStatus.CANCELLED, booking.getStatus());
+        verify(publisher).publishCancelled(booking, 100);
+    }
+
+    @Test
+    void paymentConfirmsThePendingBooking() {
+        Booking booking = booking(BookingStatus.PENDING, 60);
+
+        service.confirmPaid("b1");
+
+        assertEquals(BookingStatus.CONFIRMED, booking.getStatus());
+        verify(publisher, never()).publishCancelled(any(), anyInt());
+    }
+
+    @Test
+    void finishedTripIsAnnouncedOnlyOnce() {
+        Booking booking = booking(BookingStatus.CONFIRMED, -5);
+
+        service.updateStatus("b1", BookingStatus.COMPLETED);
+        service.updateStatus("b1", BookingStatus.COMPLETED);
+
+        assertEquals(BookingStatus.COMPLETED, booking.getStatus());
+        verify(publisher, times(1)).publishCompleted(booking);
+        verify(catalogue, never()).releaseSeats(any(), any());
+    }
+
+    @Test
+    void unpaidOrCancelledTripCannotBeCompleted() {
+        booking(BookingStatus.PENDING, -5);
+        assertThrows(InvalidBookingStatusException.class, () -> service.updateStatus("b1", BookingStatus.COMPLETED));
+
+        booking(BookingStatus.CANCELLED, -5);
+        assertThrows(InvalidBookingStatusException.class, () -> service.updateStatus("b1", BookingStatus.COMPLETED));
+        verify(publisher, never()).publishCompleted(any());
     }
 
     private Booking booking(BookingStatus status, int daysBeforeDeparture) {

@@ -29,7 +29,7 @@ public class PaymentResultListener {
         String bookingId = event.data().bookingId();
         try {
             switch (event.type()) {
-                case RabbitMQConfig.PAYMENT_DONE -> bookingService.updateStatus(bookingId, BookingStatus.CONFIRMED);
+                case RabbitMQConfig.PAYMENT_DONE -> bookingService.confirmPaid(bookingId);
                 case RabbitMQConfig.PAYMENT_FAILED -> bookingService.cancelAfterFailedPayment(bookingId);
                 case RabbitMQConfig.PAYMENT_REFUNDED -> bookingService.updateStatus(bookingId, BookingStatus.REFUNDED);
                 default -> {
