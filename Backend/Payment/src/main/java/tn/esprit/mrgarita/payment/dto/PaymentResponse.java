@@ -13,13 +13,15 @@ public record PaymentResponse(
         PaymentMethod method, PaymentStatus status, String transactionRef,
         String failureReason, Instant createdAt, Instant refundedAt, Long invoiceId,
         Integer installmentNumber, Integer installments, String currency,
-        BigDecimal convertedAmount, BigDecimal refundAmount) {
+        BigDecimal convertedAmount, BigDecimal refundAmount,
+        String promoCode, Integer discountPct) {
 
     public static PaymentResponse from(Payment p) {
         return new PaymentResponse(p.getId(), p.getBookingId(), p.getUserId(), p.getAmount(),
                 p.getMethod(), p.getStatus(), p.getTransactionRef(), p.getFailureReason(),
                 p.getCreatedAt(), p.getRefundedAt(),
                 p.getInvoice() == null ? null : p.getInvoice().getId(), p.getInstallmentNumber(),
-                p.getInstallments(), p.getCurrency(), p.getConvertedAmount(), p.getRefundAmount());
+                p.getInstallments(), p.getCurrency(), p.getConvertedAmount(), p.getRefundAmount(),
+                p.getPromoCode(), p.getDiscountPct());
     }
 }

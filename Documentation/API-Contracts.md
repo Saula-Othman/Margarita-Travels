@@ -106,12 +106,24 @@ Entities: `Payment(id, bookingId, amount, method, status)`, `Invoice(id, pdfUrl,
 
 | Method | URI | Description | Responses |
 |---|---|---|---|
-| POST | /payments | Pay a booking | 201, 400, 402 |
-| POST | /payments/{id}/refund | Refund a payment | 200, 404 |
-| GET | /invoices/{id} | Get an invoice | 200, 404 |
+| POST | /payments | Pay a booking, or its next installment. Optional `promoCode`, with the first one | 201, 400, 401, 402, 404, 409, 503 |
+| GET | /payments/me | Payments of the signed-in user (`page`, `size`) | 200, 400, 401 |
+| GET | /payments/{id} | One payment (the owner) | 200, 401, 404 |
+| GET | /payments/plans/{bookingId} | Installments of a booking | 200, 401, 404 |
+| GET | /payments/plans/{bookingId}/refund | Result of a cancellation | 200, 401, 404, 409 |
+| POST | /payments/plans/{bookingId}/cancel | Refund a booking (AGENT, ADMIN) | 200, 401, 403, 409 |
+| POST | /payments/{id}/refund | Refund a payment (AGENT, ADMIN) | 200, 401, 403, 404, 409 |
+| GET | /payments/wallet | Money in the wallet | 200, 401 |
+| GET | /payments/notifications | Last messages of the user | 200, 401 |
+| GET | /payments/convert | Price in EUR or USD (`amount`, `currency`) | 200, 400, 401 |
+| GET | /payments/admin/dashboard | Figures of a period (AGENT, ADMIN) | 200, 400, 401, 403 |
+| GET | /payments/admin/report.pdf, /payments/admin/report.xlsx | The same, as a file (AGENT, ADMIN) | 200, 400, 401, 403 |
+| GET | /invoices/{id} | Get an invoice (the owner) | 200, 401, 404 |
+| GET | /invoices/{id}/pdf | The invoice as a PDF | 200, 401, 404 |
 
-Calls: Booking (REST, get amount and status).
-Events published: `payment.done`, `payment.failed`.
+Calls: Booking (REST, get amount and status), Loyalty-Promotions (REST, check the promo code).
+Listens to: `booking.cancelled` (gives the money back to the wallet).
+Events published: `payment.done`, `payment.failed`, `payment.refunded`.
 
 ### Reviews (port 8085, `reviews_db`) - Mohamed Hadrich
 
@@ -176,6 +188,7 @@ Event published: `points.added`.
 | Booking | Cataloge | Synchronous (REST / OpenFeign) | Check availability before booking |
 | Cataloge | Reviews | Synchronous (REST / OpenFeign) | Get the rating of an offer |
 | Payment | Booking | Synchronous (REST / OpenFeign) | Get amount and status |
+| Payment | Loyalty-Promotions | Synchronous (REST / OpenFeign) | Check the promo code |
 | Reclamation | Booking | Synchronous (REST / OpenFeign) | Check the booking exists |
 | Booking | Reviews | Asynchronous (RabbitMQ) | `booking.completed` unlocks reviews |
 | Payment | Loyalty-Promotions | Asynchronous (RabbitMQ) | `payment.done` adds points |
@@ -203,7 +216,8 @@ Synchronous is used when the caller needs the answer now. Asynchronous is used w
 | booking.cancelled | Booking | - | bookingId, userId, offerId |
 | booking.completed | Booking | Reviews | bookingId, userId, offerId |
 | payment.done | Payment | Loyalty-Promotions | paymentId, bookingId, userId, amount |
-| payment.failed | Payment | - | paymentId, bookingId, reason |
+| payment.failed | Payment | Booking | paymentId, bookingId, reason |
+| payment.refunded | Payment | Booking, Loyalty-Promotions | bookingId, userId, refundPercent |
 | points.added | Loyalty-Promotions | - | userId, points |
 | review.created | Reviews | - | reviewId, offerId, rating |
 | ticket.opened / ticket.closed | Reclamation | - | ticketId, bookingId |

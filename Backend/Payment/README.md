@@ -16,6 +16,15 @@ Toutes les routes ci-dessous passent par la passerelle à l'adresse http://local
 5. Pour une annulation client, appeler Booking. GET /payments/plans/{bookingId}/refund renvoie le résultat après traitement (409 si aucune décision). Pour un remboursement manuel intégral, un agent ou admin utilise POST /payments/plans/{bookingId}/cancel ou POST /payments/{id}/refund. Les deux routes remboursent tous les versements réussis de la réservation dans le portefeuille, y compris pour Stripe test.
 6. GET /payments/wallet donne le solde. Utiliser WALLET pour régler les échéances si le solde suffit. GET /payments/notifications liste les 100 derniers messages.
 
+## Code promo
+
+Ajouter promoCode (facultatif) au corps du premier POST /payments. Payment appelle POST /promos/validate de Loyalty avec OpenFeign, puis applique discountPct au prix de Booking. 1 000 TND avec SEA10 (10 %) donne 900 TND.
+
+- La réduction est enregistrée dans le plan. Les versements suivants l'utilisent sans renvoyer le code.
+- payment.done contient le prix réduit : les points suivent la somme réellement payée.
+- Code inconnu ou expiré : 400. Loyalty arrêté : 503, le client peut réessayer ou payer sans code. Rien n'est débité.
+- Pour un test isolé, payment.loyalty-url cible un serveur HTTP de test.
+
 ## Remboursement et RabbitMQ
 
 Booking choisit le pourcentage entier de 0 à 100. Payment consomme depuis la file durable payment.booking.cancelled liée à margarita.events avec la clé booking.cancelled.
@@ -26,7 +35,7 @@ Booking choisit le pourcentage entier de 0 à 100. Payment consomme depuis la fi
 
 Avec deux versements de 900 TND sur trois, 75 % crédite 1 350 TND. Payment verrouille le plan et les transactions. Le premier traitement clôt le plan, même à 0 %. Un doublon, un propriétaire différent ou une réservation sans paiement réussi ne déclenche aucun crédit. Lors d’un refus, Payment émet payment.failed. Booking doit alors annuler et renvoyer booking.cancelled avec refundPercent égal à 100.
 
-Pour tout crédit positif, y compris manuel, Payment émet payment.refunded avec data.bookingId (UUID en chaîne). Booking écoute cette clé pour passer à REFUNDED. Le remboursement ne provoque pas de virement bancaire.
+Pour tout crédit positif, y compris manuel, Payment émet payment.refunded avec data.bookingId (UUID en chaîne), userId et refundPercent. Booking écoute cette clé pour passer à REFUNDED, Loyalty pour retirer les points. Le remboursement ne provoque pas de virement bancaire.
 
 Les événements sortants sont inscrits dans payment_outbox dans la transaction métier. Un traitement toutes les deux secondes réessaie les événements sans confirmation RabbitMQ ou sans routage. Conserver les confirmations corrélées et les retours obligatoires. Prévoir une instance de diffusion. Les consommateurs doivent dédupliquer par eventId en cas de nouvelle livraison.
 
