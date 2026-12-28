@@ -94,7 +94,8 @@ flowchart TB
 | **Keycloak** | Accounts, passwords and roles |
 | **RabbitMQ** | Carries the events between services |
 | **MySQL** | One separate server for each service. No service reads the database of another one |
-| **Docker** | Runs MySQL, RabbitMQ, Keycloak and phpMyAdmin |
+| **LibreTranslate** | Translates the reviews |
+| **Docker** | Runs MySQL, RabbitMQ, Keycloak, LibreTranslate and phpMyAdmin |
 
 **Tools:** Java 17, Spring Boot 4.1.3, Spring Cloud 2025.1.4, Maven, Angular 21, MySQL 8, RabbitMQ 3, Keycloak 26, Docker Compose.
 
@@ -106,10 +107,16 @@ A service never uses a foreign key to another service. It keeps only the ID (`us
 |---|---|---|---|
 | Booking | Cataloge | OpenFeign | Check and reserve the seats |
 | Payment | Booking | OpenFeign | Get the amount |
+| Payment | Loyalty | OpenFeign | Check a promo code |
 | Reclamation | Booking | OpenFeign | Check that the booking exists |
-| Booking | Reviews | RabbitMQ, `booking.completed` | The client can now write a review |
-| Payment | Loyalty | RabbitMQ, `payment.done` | Add the points |
-| Cataloge | who needs it | RabbitMQ, `offer.updated` | An offer or its seats changed |
+| Cataloge | Reviews | OpenFeign | Get the rating of an offer |
+| Booking | Reviews, Cataloge | RabbitMQ, `booking.completed` | The client can now write a review, the trip is counted |
+| Booking | Payment, Loyalty | RabbitMQ, `booking.cancelled` | Give the money back, take back the points |
+| Payment | Booking, Loyalty | RabbitMQ, `payment.done` | Confirm the booking, add the points |
+| Payment | Booking | RabbitMQ, `payment.failed` | Cancel the booking, give back the seats |
+| Payment | Booking, Loyalty | RabbitMQ, `payment.refunded` | Update the booking, take back the points |
+| Reviews | Cataloge | RabbitMQ, `review.created` | Update the rating of the offer |
+| Cataloge | Reviews | RabbitMQ, `offer.updated` | Hide the reviews of a deleted offer |
 
 - **OpenFeign (synchronous):** the caller needs the answer now, and waits for it.
 - **RabbitMQ (asynchronous):** the others react later, and the sender does not wait.
@@ -151,10 +158,11 @@ Backend/
 Frontend/                 Angular app: client site and back office
 Documentation/
   API-Contracts.md        addresses, answers and events of every service
-  Diagrams/               class diagram
+  Document-technique.docx technical document (French)
+  Diagrams/               architecture and class diagrams
   Presentation/           slides
 keycloak/                 realm file: roles, test accounts
-docker-compose.yml        MySQL, RabbitMQ, Keycloak, phpMyAdmin
+docker-compose.yml        MySQL, RabbitMQ, Keycloak, LibreTranslate, phpMyAdmin
 ```
 
 ## 7. Run
@@ -170,7 +178,7 @@ docker compose up -d
 docker compose ps
 ```
 
-10 containers must be running: 7 MySQL, RabbitMQ, phpMyAdmin and Keycloak.
+11 containers must be running: 7 MySQL, RabbitMQ, Keycloak, LibreTranslate and phpMyAdmin.
 
 ### Step 2: backend, in this order
 
@@ -298,15 +306,13 @@ git push -u origin feature/booking-cancel
 
 ## 11. State of the project
 
-On 22 December 2026:
+On 28 December 2026:
 
 | Part | State |
 |---|---|
-| Docker, Eureka, Config Server, Gateway, Keycloak | Done |
-| Cataloge, User | Done and tested |
-| Booking | On the branch `feature/booking` |
-| Loyalty & Promotions | On the branch `feature/loyalty-promotions-scaffold` |
-| Payment, Reviews, Reclamation | Project created, code to write |
+| Eureka, Config Server, Gateway, Keycloak | Done |
+| User, Cataloge, Booking, Payment, Reviews, Reclamation, Loyalty & Promotions | Done, in `main`, and their tests pass |
+| Docker | MySQL and the tools start with `docker compose`. Each service has its own `Dockerfile` |
 | Frontend | All the pages, with a real sign-in. The Cataloge pages use the real service, the others use sample data |
 
-**Next:** merge the branches into `main`, connect the frontend to the gateway, and test one complete trip: offer, booking, payment, points, review.
+**Next:** connect the other pages to their services, add the services to `docker-compose.yml`, and test one complete trip: offer, booking, payment, points, review.

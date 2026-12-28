@@ -1,11 +1,11 @@
 # API Contracts - Margarita Agency
 
-Source: team presentation (slides 9 to 15). Event payloads and shared rules are **proposed** and must be reviewed by the team before coding.
+These are the addresses, answers and events of the services in `main`. Tell the team before you change one of them.
 
 ## 1. Shared rules
 
 - **Access:** clients call only the API Gateway (`http://localhost:8080`). The gateway routes by service name from Eureka: `/<service-id in lowercase>/<path>`, for example `GET /cataloge/offers`. Inside a service, the path is the one listed below.
-- **Format:** JSON, UTF-8. Dates in ISO 8601 (`2026-11-20T21:00:00Z`). IDs are `Long`, except `userId`, which is a String (Keycloak ID).
+- **Format:** JSON, UTF-8. Dates in ISO 8601 (`2026-11-20T21:00:00Z`). IDs are `Long`, except `userId` (a String, the Keycloak ID) and the IDs of Booking (UUID).
 - **Entities vs DTOs:** controllers receive and return DTOs, never JPA entities.
 - **No foreign keys across services.** Services reference each other by ID only (`userId`, `offerId`, `bookingId`).
 - **Roles:** `CLIENT`, `AGENT`, `ADMIN`.
@@ -102,7 +102,7 @@ Events published: `booking.cancelled`, `booking.completed`.
 
 ### Payment (port 8084, `payment_db`) - Omaima Akari
 
-Entities: `Payment(id, bookingId, amount, method, status)`, `Invoice(id, pdfUrl, issuedAt)`. One payment has one invoice.
+Entities: `Payment(id, bookingId, userId, amount, method, status, installments, currency, refundAmount, promoCode, createdAt)`, `Invoice(id, invoiceNumber, issuedAt)`. A successful payment has one invoice.
 
 | Method | URI | Description | Responses |
 |---|---|---|---|
@@ -192,18 +192,22 @@ Event published: `points.added`.
 
 | From | To | Type | Purpose |
 |---|---|---|---|
-| Booking | Cataloge | Synchronous (REST / OpenFeign) | Check availability before booking |
+| Booking | Cataloge | Synchronous (REST / OpenFeign) | Check, reserve and release seats |
 | Cataloge | Reviews | Synchronous (REST / OpenFeign) | Get the rating of an offer |
 | Payment | Booking | Synchronous (REST / OpenFeign) | Get amount and status |
 | Payment | Loyalty-Promotions | Synchronous (REST / OpenFeign) | Check the promo code |
 | Reclamation | Booking | Synchronous (REST / OpenFeign) | Check the booking exists |
-| Booking | Reviews | Asynchronous (RabbitMQ) | `booking.completed` unlocks reviews |
-| Payment | Loyalty-Promotions | Asynchronous (RabbitMQ) | `payment.done` adds points |
-| Booking | Loyalty-Promotions | Asynchronous (RabbitMQ) | `booking.cancelled` takes back points |
+| Booking | Reviews, Cataloge | Asynchronous (RabbitMQ) | `booking.completed` unlocks reviews and counts the trip |
+| Payment | Booking, Loyalty-Promotions | Asynchronous (RabbitMQ) | `payment.done` confirms the booking and adds points |
+| Payment | Booking | Asynchronous (RabbitMQ) | `payment.failed` cancels the booking |
+| Payment | Booking, Loyalty-Promotions | Asynchronous (RabbitMQ) | `payment.refunded` updates the booking and takes back points |
+| Booking | Payment, Loyalty-Promotions | Asynchronous (RabbitMQ) | `booking.cancelled` gives the money back and takes back points |
+| Reviews | Cataloge | Asynchronous (RabbitMQ) | `review.created` updates the rating |
+| Cataloge | Reviews | Asynchronous (RabbitMQ) | `offer.updated` hides the reviews of a deleted offer |
 
 Synchronous is used when the caller needs the answer now. Asynchronous is used when the other service can react later and the caller must not wait or fail.
 
-## 4. RabbitMQ events (proposed convention)
+## 4. RabbitMQ events
 
 - One topic exchange: `margarita.events`. Routing key = event name (`booking.completed`).
 - Each listener has its own queue, for example `reviews.booking-completed`.
@@ -214,21 +218,20 @@ Synchronous is used when the caller needs the answer now. Asynchronous is used w
   "eventId": "uuid",
   "type": "booking.completed",
   "occurredAt": "2026-11-20T21:00:00Z",
-  "data": { "bookingId": 5, "userId": "11111111-1111-4111-8111-111111111111", "offerId": 12 }
+  "data": { "bookingId": "uuid", "userId": "11111111-1111-4111-8111-111111111111", "offerIds": ["12"] }
 }
 ```
 
 | Event | Published by | Listened by | `data` fields |
 |---|---|---|---|
-| booking.created | Booking | - | bookingId, userId, offerId, totalPrice |
 | booking.cancelled | Booking | Payment, Loyalty-Promotions | bookingId, userId, refundPercent |
-| booking.completed | Booking | Reviews | bookingId, userId, offerId |
-| payment.done | Payment | Loyalty-Promotions | paymentId, bookingId, userId, amount |
+| booking.completed | Booking | Reviews, Cataloge | bookingId, userId, offerIds |
+| payment.done | Payment | Booking, Loyalty-Promotions | paymentId, bookingId, userId, amount |
 | payment.failed | Payment | Booking | paymentId, bookingId, reason |
 | payment.refunded | Payment | Booking, Loyalty-Promotions | bookingId, userId, refundPercent |
 | points.added | Loyalty-Promotions | - | userId, points |
-| review.created | Reviews | - | reviewId, offerId, rating |
+| review.created | Reviews | Cataloge | reviewId, offerId, rating |
 | ticket.opened / ticket.closed | Reclamation | - | ticketId, bookingId |
-| offer.updated (optional) | Cataloge | - | offerId |
+| offer.updated | Cataloge | Reviews | see Cataloge above: this event has no `data` block |
 
 Note: `payment.done` needs `userId` so Loyalty can credit points. Payment gets it from Booking, so Booking's response must include `userId`.
